@@ -3,9 +3,11 @@
 // streak once.
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { KeyboardAvoidingView, ScrollView } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { HomeScreen } from '../HomeScreen';
 import { OnboardingFlow } from '../OnboardingFlow';
+import { GoodThingScreen } from '../morning/GoodThingScreen';
 import { typography } from '../../theme';
 
 jest.mock('../../components/DawnTimesCard', () => ({ DawnTimesCard: () => null }));
@@ -121,4 +123,16 @@ test('onboarding can be used with a screen reader', () => {
   expect(screen.getByRole('radio', { name: /Mind/, checked: true })).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByRole('button', { name: "I'm ready" })).toBeTruthy();
+});
+
+test('the button that stops the alarm stays above the keyboard', () => {
+  const onSave = jest.fn();
+  render(<GoodThingScreen onSave={onSave} />);
+  const name = 'Save and stop alarm';
+  // Outside the scroll area, inside a view that makes room for the keyboard.
+  expect(within(screen.UNSAFE_getByType(ScrollView)).queryByRole('button', { name })).toBeNull();
+  expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe('padding');
+  fireEvent.changeText(screen.getByLabelText('Your line for today'), 'quiet coffee');
+  fireEvent.press(screen.getByRole('button', { name }));
+  expect(onSave).toHaveBeenCalledWith('quiet coffee');
 });
