@@ -157,6 +157,7 @@ const styles = StyleSheet.create({
   alarmTime: {
     ...typography.heading,
     fontSize: 32,
+    lineHeight: 40,
     color: colors.ink,
   },
   alarmDays: {

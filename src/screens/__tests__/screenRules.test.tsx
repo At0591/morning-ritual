@@ -61,6 +61,19 @@ test('no text style is under 12sp', () => {
   for (const style of Object.values(typography)) expect(style.fontSize).toBeGreaterThanOrEqual(12);
 });
 
+test('larger text has a line height that fits it', () => {
+  const clipped = tsxFiles(SRC).flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/(\w+): \{([^{}]*\.\.\.typography\.(\w+)[^{}]*)\}/g)]
+      .filter(([, , body, token]) => {
+        const size = Number(/fontSize: (\d+)/.exec(body)?.[1] ?? 0);
+        const line = Number(/lineHeight: (\d+)/.exec(body)?.[1] ?? typography[token as keyof typeof typography].lineHeight);
+        return line < size * 1.15;
+      })
+      .map(([, name]) => `${file}: ${name}`)
+  );
+  expect(clipped).toEqual([]);
+});
+
 test('Home shows the current streak once', () => {
   const noop = () => {};
   render(

@@ -430,6 +430,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   smallBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: colors.sunrise,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,

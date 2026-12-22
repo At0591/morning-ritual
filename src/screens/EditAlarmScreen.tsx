@@ -203,6 +203,7 @@ const styles = StyleSheet.create({
   timeBtnText: {
     ...typography.heading,
     fontSize: 48,
+    lineHeight: 58,
     color: colors.ink,
   },
   daysRow: {
