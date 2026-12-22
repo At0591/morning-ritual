@@ -77,7 +77,7 @@ export function HistoryScreen({ onBack }: Props) {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={styles.backBtnText}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.title}>History</Text>
@@ -137,6 +137,7 @@ export function HistoryScreen({ onBack }: Props) {
                   {entry.verificationData?.kind === 'audio' && entry.verificationData.uri ? (
                     <TouchableOpacity
                       style={styles.audioRow}
+                      accessibilityRole="button"
                       onPress={() => {
                         const uri = entry.verificationData?.uri;
                         if (uri) playAudio(uri);

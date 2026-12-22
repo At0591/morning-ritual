@@ -54,7 +54,7 @@ export function DawnTimesCard({ onSetAlarm }: Props) {
   if (!place || choosingCity) {
     return (
       <View style={styles.card}>
-        <Text style={styles.label}>SUNRISE TODAY</Text>
+        <Text style={styles.label}>Sunrise today</Text>
         <Text style={styles.body}>
           See today's sunrise and Brahma Muhurta where you are. Your location stays on your phone and is never sent
           anywhere.
@@ -85,7 +85,7 @@ export function DawnTimesCard({ onSetAlarm }: Props) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.label}>SUNRISE TODAY · {place.label.toUpperCase()}</Text>
+      <Text style={styles.label}>Sunrise today · {place.label}</Text>
 
       {times?.sunrise ? (
         <View style={styles.block}>

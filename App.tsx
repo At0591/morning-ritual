@@ -67,9 +67,6 @@ import { openAppSettings, showOemSetupGuide } from './src/services/systemSetting
 import { useLockScreenAccess } from './src/hooks/useLockScreenAccess';
 import { navigationRef, navigate, goBack, type RootStackParamList } from './src/navigation/navigation';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { TaskRevealScreen } from './src/screens/TaskRevealScreen';
-import { VerificationScreen } from './src/screens/VerificationScreen';
-import { SuccessScreen } from './src/screens/SuccessScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { AlarmsListScreen } from './src/screens/AlarmsListScreen';
 import { EditAlarmScreen } from './src/screens/EditAlarmScreen';
@@ -274,16 +271,6 @@ export default function App() {
     if (result.status === 'needs-permission') await openAppSettings();
   };
 
-  const onRevealNow = async () => {
-    if (!pick) return;
-    try {
-      setCurrentHistoryId(await recordAlarmFire(pick.task.id, new Date().toISOString()));
-      navigate('Reveal');
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
   /**
    * Record a finished morning: history row, streak, chain, next ritual, and the
    * next alarm queued. Returns false if it couldn't (the error screen shows).
@@ -322,11 +309,6 @@ export default function App() {
       setError(errorMessage(e));
       return false;
     }
-  };
-
-  // The older ritual-with-proof path (Home → Reveal → Verify).
-  const onComplete = async (verificationData: { kind: string; [k: string]: unknown }) => {
-    if (await completeMorning(verificationData)) navigate('Success');
   };
 
   // New morning flow, step 3 saved: journal line, morning recorded, alarm off,
@@ -424,20 +406,6 @@ export default function App() {
     await refreshProgress();
   };
 
-  const onSkip = async () => {
-    if (currentHistoryId) {
-      try {
-        await recordCompletion(currentHistoryId, new Date().toISOString(), 'skipped');
-        trackTaskSkipped({ taskTheme: pick?.task.theme ?? 'unknown' });
-      } catch {
-        // Recording the skip is best effort; silencing the alarm is not.
-      }
-    }
-    await stopAlarmSound();
-    await resyncAlarms(false);
-    navigate('Home');
-  };
-
   const onSnooze = async () => {
     if (!pick || snoozesUsed >= MAX_SNOOZES) return;
     setSnoozesUsed((n) => n + 1);
@@ -447,12 +415,6 @@ export default function App() {
     trackTaskSnoozed({ taskTheme: pick.task.theme, snoozeDurationMins: SNOOZE_MINUTES });
     navigate('Home');
     Alert.alert('Snoozed', `Back to sleep. We'll try again in ${SNOOZE_MINUTES} minutes.`);
-  };
-
-  const onDone = async () => {
-    navigate('Home');
-    setCurrentHistoryId(null);
-    await refreshProgress();
   };
 
   // The user's answer to "share anonymous usage counts?" (Home card or Settings).
@@ -605,7 +567,6 @@ export default function App() {
                   onFixAlarmPermission={onFixAlarmPermission}
                   onRetryAlarm={() => void resyncAlarms(true)}
                   onFixLockScreenAccess={() => void lockScreen.fix()}
-                  onRevealNow={onRevealNow}
                   onSetAlarmAt={(time) => {
                     setEditingAlarmId(null);
                     setEditingInitialTime(time);
@@ -659,29 +620,6 @@ export default function App() {
             </Stack.Screen>
             <Stack.Screen name="TestRing" options={{ gestureEnabled: false, animation: 'fade' }}>
               {() => <TestRingScreen onTurnOff={() => void onTestAlarmOff()} />}
-            </Stack.Screen>
-            <Stack.Screen name="Reveal" options={{ gestureEnabled: false }}>
-              {() => (
-                <TaskRevealScreen
-                  task={pick.task}
-                  onStartVerification={() => navigate('Verify')}
-                  onSkip={onSkip}
-                  onSnoozed={() => navigate('Home')}
-                />
-              )}
-            </Stack.Screen>
-            <Stack.Screen name="Verify" options={{ gestureEnabled: false }}>
-              {() => <VerificationScreen task={pick.task} onComplete={onComplete} onCancel={() => navigate('Reveal')} />}
-            </Stack.Screen>
-            <Stack.Screen name="Success" options={{ gestureEnabled: false, animation: 'fade' }}>
-              {() => (
-                <SuccessScreen
-                  streakCount={lastStreakCount}
-                  isNewRecord={lastStreakCount === streak.longestStreak && lastStreakCount > 1}
-                  tomorrowTask={tomorrowPick?.task ?? null}
-                  onDone={onDone}
-                />
-              )}
             </Stack.Screen>
             <Stack.Screen name="Settings" options={{ presentation: 'modal' }}>
               {() => (

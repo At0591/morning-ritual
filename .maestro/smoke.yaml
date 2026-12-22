@@ -6,7 +6,7 @@ appId: app.kindrise
 - extendedWaitUntil:
     visible: "KindRise"
     timeout: 15000
-- assertVisible: "SUNRISE TODAY"
+- assertVisible: "Sunrise today.*"
 - tapOn: "Settings"
 - assertVisible: "Export my journal"
 - back

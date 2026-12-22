@@ -31,7 +31,7 @@ export function TestRingScreen({ onTurnOff }: Props) {
         {suffix ? <Text style={styles.suffix}> {suffix}</Text> : null}
       </Text>
       <View style={styles.card}>
-        <Text style={styles.label}>TEST ALARM</Text>
+        <Text style={styles.label}>Test alarm</Text>
         <Text style={styles.title}>Your alarm works</Text>
         <Text style={styles.body}>
           This is how KindRise wakes you. It starts quiet and gets louder, and turns the volume up to full if you do not

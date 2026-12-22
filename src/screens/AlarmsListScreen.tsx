@@ -56,11 +56,11 @@ export function AlarmsListScreen({ onBack, onEditAlarm, onCreateAlarm, onChanged
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <TouchableOpacity onPress={onBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Back">
           <Feather name="arrow-left" size={24} color={colors.ink} />
         </TouchableOpacity>
         <Text style={styles.title}>Your Alarms</Text>
-        <TouchableOpacity onPress={onCreateAlarm} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <TouchableOpacity onPress={onCreateAlarm} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Add alarm">
           <Feather name="plus" size={24} color={colors.sunrise} />
         </TouchableOpacity>
       </View>
@@ -79,6 +79,7 @@ export function AlarmsListScreen({ onBack, onEditAlarm, onCreateAlarm, onChanged
                 key={alarm.id}
                 style={[styles.alarmCard, !alarm.enabled && styles.alarmCardDisabled]}
                 onPress={() => onEditAlarm(alarm.id)}
+                accessibilityRole="button"
               >
                 <View style={styles.alarmInfo}>
                   <Text style={[styles.alarmTime, !alarm.enabled && styles.textDisabled]}>

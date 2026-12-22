@@ -130,7 +130,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.content}>
-        <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+        <TouchableOpacity style={styles.closeButton} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
           <Feather name="x" size={24} color={colors.sand} />
         </TouchableOpacity>
 
@@ -159,7 +159,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
 
           {!iapAvailable ? (
             <View style={styles.priceCard}>
-              <Text style={styles.comingSoonBadge}>COMING LATER</Text>
+              <Text style={styles.comingSoonBadge}>Coming later</Text>
               <Text style={styles.priceCardTitle}>Premium isn't available yet</Text>
               <Text style={styles.comingSoonBody}>
                 Everything you need to wake up is free today, including the gentle alarm, your journal,
@@ -177,6 +177,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
                   onPress={() => handlePurchase('yearly')}
                   disabled={purchasing !== null}
                   activeOpacity={0.85}
+                  accessibilityRole="button"
                 >
                   <View style={styles.priceOptionLeft}>
                     <Text style={[styles.priceOptionTitle, styles.priceOptionTitleOnPrimary]}>
@@ -191,7 +192,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
                       {offerings.yearly?.priceString ?? '$29.99'}
                     </Text>
                     <View style={styles.bestValueBadge}>
-                      <Text style={styles.bestValueText}>BEST VALUE</Text>
+                      <Text style={styles.bestValueText}>Best value</Text>
                     </View>
                   </View>
                   {purchasing === 'yearly' && (
@@ -204,6 +205,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
                   onPress={() => handlePurchase('monthly')}
                   disabled={purchasing !== null}
                   activeOpacity={0.85}
+                  accessibilityRole="button"
                 >
                   <View style={styles.priceOptionLeft}>
                     <Text style={styles.priceOptionTitle}>Monthly</Text>
@@ -226,7 +228,7 @@ export function PremiumScreen({ onClose, onPurchased }: Props) {
                 </Text>
               </View>
 
-              <TouchableOpacity onPress={handleRestore} style={styles.restoreButton}>
+              <TouchableOpacity onPress={handleRestore} style={styles.restoreButton} accessibilityRole="button">
                 <Text style={styles.restoreText}>Restore previous purchase</Text>
               </TouchableOpacity>
             </>

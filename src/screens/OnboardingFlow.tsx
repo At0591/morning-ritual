@@ -98,7 +98,7 @@ export function OnboardingFlow({ onComplete }: Props) {
         ]}
       >
         {/* Progress dots */}
-        <View style={styles.dotsRow}>
+        <View style={styles.dotsRow} accessible accessibilityLabel={`Step ${step + 1} of 3`}>
           {[0, 1, 2].map((i) => (
             <View
               key={i}
@@ -138,6 +138,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                 style={[styles.button, styles.buttonPrimary]}
                 onPress={() => setStep(1)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text style={styles.buttonText}>Next</Text>
               </TouchableOpacity>
@@ -160,6 +161,8 @@ export function OnboardingFlow({ onComplete }: Props) {
                 ]}
                 onPress={() => setTheme(null)}
                 activeOpacity={0.85}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: theme === null }}
               >
                 <Text style={styles.themeEmoji}>✨</Text>
                 <Text style={styles.themeLabel}>Mix it up</Text>
@@ -175,6 +178,8 @@ export function OnboardingFlow({ onComplete }: Props) {
                   ]}
                   onPress={() => setTheme(t.key)}
                   activeOpacity={0.85}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: theme === t.key }}
                 >
                   <Text style={styles.themeEmoji}>{t.emoji}</Text>
                   <Text style={styles.themeLabel}>{t.label}</Text>
@@ -187,6 +192,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                 style={[styles.button, styles.buttonSecondary]}
                 onPress={() => setStep(0)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Back</Text>
               </TouchableOpacity>
@@ -197,6 +203,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                   setStep(2);
                 }}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text style={styles.buttonText}>Next</Text>
               </TouchableOpacity>
@@ -216,6 +223,8 @@ export function OnboardingFlow({ onComplete }: Props) {
               style={styles.timeButton}
               onPress={() => setShowTimePicker(true)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityHint="Changes the alarm time"
             >
               <Text style={styles.timeButtonText}>
                 {`${String(alarmDate.getHours()).padStart(2, '0')}:${String(alarmDate.getMinutes()).padStart(2, '0')}`}
@@ -241,6 +250,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                 style={[styles.button, styles.buttonSecondary]}
                 onPress={() => setStep(1)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Back</Text>
               </TouchableOpacity>
@@ -248,6 +258,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                 style={[styles.button, styles.buttonPrimary, styles.buttonFlex]}
                 onPress={() => finish(theme, alarmDate)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text style={styles.buttonText}>I'm ready</Text>
               </TouchableOpacity>

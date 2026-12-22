@@ -12,7 +12,7 @@ interface Props {
 export function OnboardingCard({ onDismiss }: Props) {
   return (
     <View style={styles.container}>
-      <Text style={styles.eyebrow}>WELCOME</Text>
+      <Text style={styles.eyebrow}>Welcome</Text>
       <Text style={styles.title}>How your mornings work</Text>
       <Text style={styles.body}>
         When your alarm rings, tap the rising sun to show you're up, then write one small good thing. Ten

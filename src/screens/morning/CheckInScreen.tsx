@@ -31,7 +31,7 @@ export function CheckInScreen({ onUp }: Props) {
         {suffix ? <Text style={styles.suffix}> {suffix}</Text> : null}
       </Text>
       <View style={styles.card}>
-        <Text style={styles.label}>KINDRISE</Text>
+        <Text style={styles.label}>KindRise</Text>
         <Text style={styles.title}>Still up?</Text>
         <Text style={styles.body}>Just checking you didn't drift back off.</Text>
         <Pressable onPress={onUp} style={styles.btn} accessibilityRole="button">

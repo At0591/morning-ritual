@@ -28,7 +28,7 @@ export function DoneScreen({ line, streakCount, ritual, checkInAt, onRitualDone,
       {streakCount > 1 ? <Text style={styles.muted}>{streakCount} mornings in a row.</Text> : null}
 
       <View style={styles.card}>
-        <Text style={styles.label}>SAVED TO YOUR JOURNAL</Text>
+        <Text style={styles.label}>Saved to your journal</Text>
         <Text style={styles.line}>"{line}"</Text>
       </View>
 

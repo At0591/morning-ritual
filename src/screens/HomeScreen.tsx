@@ -35,7 +35,6 @@ type Props = {
   onFixAlarmPermission: () => void;
   onRetryAlarm: () => void;
   onFixLockScreenAccess: () => void;
-  onRevealNow: () => void;
   onSetAlarmAt: (time: string) => void;
   missedAlarm: MissedAlarm | null;
   onFixMissedAlarm: () => void;
@@ -64,7 +63,6 @@ export function HomeScreen({
   onFixAlarmPermission,
   onRetryAlarm,
   onFixLockScreenAccess,
-  onRevealNow,
   onSetAlarmAt,
   missedAlarm,
   onFixMissedAlarm,
@@ -93,16 +91,10 @@ export function HomeScreen({
           <Text style={styles.appName}>KindRise</Text>
         </View>
         <View style={styles.headerActions}>
-          {streak.currentStreak > 0 && (
-            <View style={styles.streakBadge}>
-              <Text style={styles.streakFlame}>🔥</Text>
-              <Text style={styles.streakNum}>{streak.currentStreak}</Text>
-            </View>
-          )}
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('History')} accessibilityLabel="History">
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('History')} accessibilityRole="button" accessibilityLabel="History">
             <Feather name="clock" size={24} color={colors.ink} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('Settings')} accessibilityLabel="Settings">
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('Settings')} accessibilityRole="button" accessibilityLabel="Settings">
             <Feather name="settings" size={24} color={colors.ink} />
           </TouchableOpacity>
         </View>
@@ -129,7 +121,7 @@ export function HomeScreen({
 
       {showTestAlarmCard ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>HEAR YOUR ALARM ONCE</Text>
+          <Text style={styles.cardLabel}>Hear your alarm once</Text>
           <Text style={styles.consentBody}>
             {testAlarmAt
               ? `Your test alarm rings at ${testAlarmAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Lock the phone to test it the way it rings in the morning.`
@@ -149,7 +141,7 @@ export function HomeScreen({
       ) : null}
 
       {Platform.OS === 'android' && !alarmHelpDismissed ? (
-        <TouchableOpacity style={styles.alarmHelpCard} onPress={showOemSetupGuide} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.alarmHelpCard} onPress={showOemSetupGuide} activeOpacity={0.85} accessibilityRole="button">
           <View style={styles.flex}>
             <Text style={styles.alarmHelpTitle}>Make sure your alarm rings</Text>
             <Text style={styles.alarmHelpBody}>
@@ -161,6 +153,7 @@ export function HomeScreen({
             style={styles.alarmHelpDismiss}
             onPress={onDismissAlarmHelp}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
             accessibilityLabel="Dismiss"
           >
             <Text style={styles.alarmHelpDismissText}>✕</Text>
@@ -169,7 +162,7 @@ export function HomeScreen({
       ) : null}
 
       <View style={styles.affirmationCard}>
-        <Text style={styles.affirmationLabel}>TODAY'S REFLECTION</Text>
+        <Text style={styles.affirmationLabel}>Today's reflection</Text>
         <Text style={styles.affirmationText}>{getTodayAffirmation()}</Text>
       </View>
 
@@ -270,7 +263,7 @@ export function HomeScreen({
 
       {analyticsConsent === null ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>HELP IMPROVE THE APP?</Text>
+          <Text style={styles.cardLabel}>Help improve the app?</Text>
           <Text style={styles.consentBody}>
             Share anonymous usage counts, like how many mornings the alarm was turned off. Never your journal or anything
             you type. You can change this in Settings.
@@ -288,7 +281,7 @@ export function HomeScreen({
 
       {journal.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>YOUR JOURNAL</Text>
+          <Text style={styles.cardLabel}>Your journal</Text>
           {journal.slice(0, 3).map((e) => (
             <View key={e.id} style={styles.journalRow}>
               <Text style={styles.journalText}>{e.text}</Text>
@@ -300,16 +293,12 @@ export function HomeScreen({
 
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>{streak.currentStreak}</Text>
-          <Text style={styles.statLabel}>Current</Text>
-        </View>
-        <View style={styles.statBox}>
           <Text style={styles.statValue}>{streak.longestStreak}</Text>
-          <Text style={styles.statLabel}>Longest</Text>
+          <Text style={styles.statLabel}>Longest streak</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{streak.totalCompleted}</Text>
-          <Text style={styles.statLabel}>Total</Text>
+          <Text style={styles.statLabel}>Mornings in total</Text>
         </View>
       </View>
 
@@ -362,27 +351,10 @@ const styles = StyleSheet.create({
     ...typography.title,
     color: colors.ink,
   },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FBEFDD',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    marginRight: spacing.xs,
-  },
-  streakFlame: {
-    fontSize: 18,
-    marginRight: spacing.xs,
-  },
-  streakNum: {
-    ...typography.bodyBold,
-    color: colors.warning,
-  },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
@@ -464,17 +436,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   smallBtnText: {
-    color: '#fff',
-    ...typography.bodyBold,
-  },
-  cta: {
-    backgroundColor: colors.sunrise,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  ctaText: {
     color: '#fff',
     ...typography.bodyBold,
   },

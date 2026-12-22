@@ -1,0 +1,111 @@
+// Guards for the rules in the design and development playbooks: every control
+// has a screen-reader role, no text is under 12sp, and Home shows the current
+// streak once.
+import { readdirSync, readFileSync, statSync } from 'fs';
+import { join } from 'path';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { HomeScreen } from '../HomeScreen';
+import { OnboardingFlow } from '../OnboardingFlow';
+import { typography } from '../../theme';
+
+jest.mock('../../components/DawnTimesCard', () => ({ DawnTimesCard: () => null }));
+jest.mock('../../components/DebugPanel', () => ({ DebugPanel: () => null }));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+// Animations need native code, so tests use a plain View.
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual('react-native');
+  return { __esModule: true, default: { View }, FadeInRight: { duration: () => undefined } };
+});
+
+const SRC = join(__dirname, '..', '..');
+
+function tsxFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : tsxFiles(path);
+    return path.endsWith('.tsx') ? [path] : [];
+  });
+}
+
+/** The opening tag of every touchable in a file, up to its closing ">". */
+function touchableTags(source: string): string[] {
+  return [...source.matchAll(/<(TouchableOpacity|Pressable)\b/g)].map((match) => {
+    let depth = 0;
+    let end = match.index;
+    while (end < source.length && !(source[end] === '>' && depth === 0)) {
+      if (source[end] === '{') depth++;
+      if (source[end] === '}') depth--;
+      end++;
+    }
+    return source.slice(match.index, end);
+  });
+}
+
+test('every touchable has a screen-reader role', () => {
+  const missing = tsxFiles(SRC)
+    // The debug panel only exists in development builds.
+    .filter((file) => !file.endsWith('DebugPanel.tsx'))
+    .flatMap((file) =>
+      touchableTags(readFileSync(file, 'utf8'))
+        .filter((tag) => !tag.includes('accessibilityRole'))
+        .map(() => file)
+    );
+  expect(missing).toEqual([]);
+});
+
+test('no text style is under 12sp', () => {
+  for (const style of Object.values(typography)) expect(style.fontSize).toBeGreaterThanOrEqual(12);
+});
+
+test('Home shows the current streak once', () => {
+  const noop = () => {};
+  render(
+    <HomeScreen
+      pick={{
+        task: { id: 't1', text: 'Drink a glass of water', theme: 'body', estSeconds: 60, verification: 'checkin', sources: [], sourceKeys: [] },
+        candidatePoolSize: 1,
+        excludedByRepeat: 0,
+      } as unknown as React.ComponentProps<typeof HomeScreen>['pick']}
+      streak={{ currentStreak: 23, longestStreak: 31, totalCompleted: 47 } as React.ComponentProps<typeof HomeScreen>['streak']}
+      chains={[]}
+      history={[]}
+      journal={[]}
+      analyticsConsent="denied"
+      onAnalyticsConsent={noop}
+      alarmStatus="none"
+      nextAlarm={null}
+      lockScreenAccessMissing={false}
+      alarmHelpDismissed
+      onDismissAlarmHelp={noop}
+      onFixAlarmPermission={noop}
+      onRetryAlarm={noop}
+      onFixLockScreenAccess={noop}
+      onSetAlarmAt={noop}
+      missedAlarm={null}
+      onFixMissedAlarm={noop}
+      onDismissMissedAlarm={noop}
+      showTestAlarmCard={false}
+      testAlarmAt={null}
+      onTestAlarm={noop}
+      onDismissTestAlarm={noop}
+    />
+  );
+  expect(screen.getAllByText(/23/)).toHaveLength(1);
+  expect(screen.getByText('31')).toBeTruthy();
+  expect(screen.getByText('47')).toBeTruthy();
+});
+
+test('onboarding can be used with a screen reader', () => {
+  render(<OnboardingFlow onComplete={() => {}} />);
+  expect(screen.getByLabelText('Step 1 of 3')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('radio', { name: /Mix it up/, checked: true })).toBeTruthy();
+  fireEvent.press(screen.getByRole('radio', { name: /Mind/ }));
+  expect(screen.getByRole('radio', { name: /Mind/, checked: true })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('button', { name: "I'm ready" })).toBeTruthy();
+});
