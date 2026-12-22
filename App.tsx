@@ -157,7 +157,10 @@ export default function App() {
   // Coming back to the app: did an alarm fail to ring while it was away?
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void checkForMissedAlarm().then(setMissedAlarm);
+      if (state !== 'active') return;
+      void checkForMissedAlarm().then(setMissedAlarm);
+      // It may be a new day: the week and streak on Home move on with it.
+      refreshProgress().catch((e) => console.warn(`[home] could not refresh: ${errorMessage(e)}`));
     });
     return () => sub.remove();
   }, []);

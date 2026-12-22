@@ -4,6 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import type { DayHistory, HabitChain, JournalEntry, Streak } from '../db/database';
+import { currentRun } from '../services/streak';
+import { localDateKey } from '../utils/dates';
 import { HorizonMark } from '../components/HorizonMark';
 import { RitualEvidence } from '../components/RitualEvidence';
 import type { PickResult } from '../services/dailyPick';
@@ -76,7 +78,9 @@ export function HomeScreen({
   // hides it until the next launch.
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const showWelcome = streak.totalCompleted === 0 && !welcomeDismissed;
+  const today = localDateKey();
   const activeChains = chains
+    .map((c) => ({ ...c, chainCount: currentRun(c.chainCount, c.lastChainDate, today) }))
     .filter((c) => c.chainCount > 0)
     .sort((a, b) => b.chainCount - a.chainCount)
     .slice(0, 2);
@@ -166,7 +170,7 @@ export function HomeScreen({
         <Text style={styles.affirmationText}>{getTodayAffirmation()}</Text>
       </View>
 
-      <StreakHistoryDots days={history} streakCount={streak.currentStreak} />
+      <StreakHistoryDots days={history} streakCount={currentRun(streak.currentStreak, streak.lastCompletedDate, today, streak.graceDays)} />
 
       {activeChains.length > 0 ? (
         <View style={styles.chainCard}>

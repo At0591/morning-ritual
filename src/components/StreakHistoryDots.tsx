@@ -21,7 +21,7 @@ export function StreakHistoryDots({ days, streakCount }: Props) {
             <Text style={styles.streakNum}>{streakCount}-day streak</Text>
           </View>
         ) : (
-          <Text style={styles.muted}>No streak yet</Text>
+          <Text style={styles.muted}>No current streak</Text>
         )}
       </View>
 

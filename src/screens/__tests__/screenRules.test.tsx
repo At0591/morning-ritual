@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, ScrollView } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { HomeScreen } from '../HomeScreen';
 import { OnboardingFlow } from '../OnboardingFlow';
+import { localDateKey, shiftDateKey } from '../../utils/dates';
 import { GoodThingScreen } from '../morning/GoodThingScreen';
 import { typography } from '../../theme';
 
@@ -76,17 +77,17 @@ test('larger text has a line height that fits it', () => {
   expect(clipped).toEqual([]);
 });
 
-test('Home shows the current streak once', () => {
+function renderHome(lastCompletedDate: string) {
   const noop = () => {};
-  render(
+  return render(
     <HomeScreen
       pick={{
         task: { id: 't1', text: 'Drink a glass of water', theme: 'body', estSeconds: 60, verification: 'checkin', sources: [], sourceKeys: [] },
         candidatePoolSize: 1,
         excludedByRepeat: 0,
       } as unknown as React.ComponentProps<typeof HomeScreen>['pick']}
-      streak={{ currentStreak: 23, longestStreak: 31, totalCompleted: 47 } as React.ComponentProps<typeof HomeScreen>['streak']}
-      chains={[]}
+      streak={{ currentStreak: 23, lastCompletedDate, graceDays: 0, longestStreak: 31, totalCompleted: 47 } as React.ComponentProps<typeof HomeScreen>['streak']}
+      chains={[{ theme: 'body', chainCount: 3, lastChainDate: lastCompletedDate, longestChain: 3, completedAt: null, earnedBadge: false }]}
       history={[]}
       journal={[]}
       analyticsConsent="denied"
@@ -109,9 +110,23 @@ test('Home shows the current streak once', () => {
       onDismissTestAlarm={noop}
     />
   );
+}
+
+test('Home shows the current streak once', () => {
+  renderHome(localDateKey());
   expect(screen.getAllByText(/23/)).toHaveLength(1);
   expect(screen.getByText('31')).toBeTruthy();
   expect(screen.getByText('47')).toBeTruthy();
+});
+
+test('Home stops showing a streak and chain after a missed day', () => {
+  renderHome(shiftDateKey(localDateKey(), -1));
+  expect(screen.getByText('23-day streak')).toBeTruthy();
+  expect(screen.getByText(/^3-day body chain$/i)).toBeTruthy();
+  screen.unmount();
+  renderHome(shiftDateKey(localDateKey(), -2));
+  expect(screen.queryByText(/-day/)).toBeNull();
+  expect(screen.getByText('No current streak')).toBeTruthy();
 });
 
 test('onboarding can be used with a screen reader', () => {
