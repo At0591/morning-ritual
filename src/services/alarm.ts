@@ -38,7 +38,8 @@ import {
   getMissedAlarms,
   type ScheduledAlarm,
 } from '../db/database';
-import { AlarmScheduler } from '../../modules/alarm-scheduler/src';
+import { AlarmScheduler, type RingReadiness } from '../../modules/alarm-scheduler/src';
+import { describeMissed, findMissedAlarms, likelyCause, type MissedFix } from './missedAlarms';
 import { getSoundById, DEFAULT_SOUND_ID, SOUND_OPTIONS } from './sounds';
 import { getSetting, setSetting } from '../db/database';
 import { pendingCheckIn } from './scheduleHelper';
@@ -253,6 +254,9 @@ export async function rebookPendingCheckIn(now: Date = new Date()): Promise<void
   try {
     const at = pendingCheckIn(await getSetting(CHECK_IN_SETTING_KEY), now);
     if (at) await bookCheckIn(at);
+    // A test alarm still waiting to ring is cleared by the same reset.
+    const testAt = pendingCheckIn(await getSetting(TEST_ALARM_SETTING_KEY), now);
+    if (testAt) await bookTestAlarm(testAt);
   } catch (e) {
     console.warn(`[alarm] could not re-book the check-in: ${errorMessage(e)}`);
   }
@@ -284,6 +288,110 @@ export async function cancelCheckIn(): Promise<void> {
   } catch {
     // Nothing booked.
   }
+}
+
+/**
+ * Test alarm: "Ring in 1 minute", so a new user hears the real alarm once while
+ * awake. Its own ID, like the check-in, so it never touches the real alarm.
+ */
+export const TEST_ALARM_ID = 'test';
+export const TEST_ALARM_DELAY_SECONDS = 60;
+const TEST_ALARM_SETTING_KEY = 'test_alarm_at';
+export const TEST_ALARM_DONE_KEY = 'test_alarm_done';
+
+export function isTestAlarm(taskId: string | undefined | null): boolean {
+  return taskId === TEST_ALARM_ID;
+}
+
+export async function scheduleTestAlarm(now: Date = new Date()): Promise<Date | null> {
+  if (Platform.OS !== 'android') return null;
+  return bookTestAlarm(new Date(now.getTime() + TEST_ALARM_DELAY_SECONDS * 1000));
+}
+
+async function bookTestAlarm(fireAt: Date): Promise<Date | null> {
+  try {
+    await setSetting(TEST_ALARM_SETTING_KEY, fireAt.toISOString());
+    await AlarmScheduler.scheduleAlarm({
+      taskId: TEST_ALARM_ID,
+      taskText: 'Test alarm',
+      triggerAtMillis: fireAt.getTime(),
+      preWakeWindowMinutes: 0,
+      soundUri: await resolveAlarmSoundUri(),
+    });
+    return fireAt;
+  } catch (e) {
+    console.warn(`[alarm] could not book the test alarm: ${errorMessage(e)}`);
+    return null;
+  }
+}
+
+/** The test alarm rang and the user turned it off. */
+export async function finishTestAlarm(): Promise<void> {
+  await setSetting(TEST_ALARM_SETTING_KEY, '');
+  await setSetting(TEST_ALARM_DONE_KEY, '1');
+  if (Platform.OS === 'android') {
+    try {
+      await AlarmScheduler.cancelAlarm(TEST_ALARM_ID);
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+/** Alarm volume, permissions and battery state (null on iOS or an older build). */
+export async function getRingReadiness(): Promise<RingReadiness | null> {
+  if (Platform.OS !== 'android') return null;
+  try {
+    return await AlarmScheduler.getRingReadiness();
+  } catch {
+    return null;
+  }
+}
+
+/** Opens Android's "Alarms and reminders" screen for KindRise. */
+export async function openExactAlarmSettings(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await AlarmScheduler.requestExactAlarmPermission();
+  } catch {
+    // Settings screen not available on this phone.
+  }
+}
+
+export type MissedAlarm = { message: string; reason: string; fix: MissedFix; at: number };
+
+const RING_LOG_SINCE_KEY = 'ring_log_since';
+const MISSED_SEEN_KEY = 'missed_alarm_seen_until';
+
+/**
+ * The newest alarm that was due but did not ring, with the likely cause, or
+ * null. Alarms from before this check first ran, or already dismissed, are
+ * left out, so an update never reports old alarms.
+ */
+export async function checkForMissedAlarm(now: Date = new Date()): Promise<MissedAlarm | null> {
+  if (Platform.OS !== 'android') return null;
+  try {
+    const since = Number(await getSetting(RING_LOG_SINCE_KEY)) || 0;
+    if (!since) {
+      await setSetting(RING_LOG_SINCE_KEY, String(now.getTime()));
+      return null;
+    }
+    const seen = Number(await getSetting(MISSED_SEEN_KEY)) || 0;
+    const log = await AlarmScheduler.getRingLog();
+    const [latest] = findMissedAlarms(log, { now: now.getTime(), since: Math.max(since, seen + 1) });
+    if (!latest) return null;
+    const { reason, fix } = likelyCause(await AlarmScheduler.getRingReadiness());
+    const label = isTestAlarm(latest.taskId) ? 'test alarm' : isCheckInAlarm(latest.taskId) ? '"Still up?" check' : 'alarm';
+    return { message: describeMissed(latest, now, label), reason, fix, at: latest.at };
+  } catch (e) {
+    console.warn(`[alarm] missed-alarm check failed: ${errorMessage(e)}`);
+    return null;
+  }
+}
+
+/** Hide the missed-alarm card for this alarm and anything before it. */
+export async function dismissMissedAlarm(at: number): Promise<void> {
+  await setSetting(MISSED_SEEN_KEY, String(at));
 }
 
 /** Whisper while the wake check is on screen; false lets the tone rise again. */

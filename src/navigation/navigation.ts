@@ -12,6 +12,7 @@ export type RootStackParamList = {
   Done: undefined;
   CantDo: undefined;
   CheckIn: undefined;
+  TestRing: undefined; // the "Ring in 1 minute" test alarm
   Reveal: undefined;
   Verify: undefined;
   Success: undefined;

@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -40,6 +42,13 @@ import androidx.core.content.ContextCompat
  *     the app over the lock screen (see EXTRA_FROM_ALARM)
  * It stops when JS calls stopRinging() (ritual done, skipped or snoozed) or
  * after MAX_RING_MS as a safety net.
+ *
+ * Two guards so the alarm is heard:
+ *   - If nobody touches the ringing screen for UNTOUCHED_BOOST_MS, the phone's
+ *     alarm volume goes to full (restored when the alarm stops). A low alarm
+ *     volume setting would otherwise make the gentle ramp inaudible.
+ *   - The tone always plays on the phone's own speaker, even with earbuds or a
+ *     Bluetooth headset connected (Android 9+).
  */
 class AlarmRingService : Service() {
 
@@ -53,6 +62,11 @@ class AlarmRingService : Service() {
   // While the user does the wake check it drops to a whisper (quiet mode).
   private var volume = START_VOLUME
   private var quiet = false
+
+  // Untouched guard: set once the user reaches the wake check (setQuiet(true)).
+  private var touched = false
+  private var originalAlarmVolume = -1
+  private val boostIfUntouched = Runnable { boostToFullVolume() }
   private val rampStep = object : Runnable {
     override fun run() {
       if (quiet) return
@@ -81,6 +95,10 @@ class AlarmRingService : Service() {
     handler.post {
       if (!isRinging || quiet == on) return@post
       quiet = on
+      if (on) {
+        touched = true
+        handler.removeCallbacks(boostIfUntouched)
+      }
       handler.removeCallbacks(rampStep)
       if (on) {
         applyVolume(QUIET_VOLUME)
@@ -123,6 +141,7 @@ class AlarmRingService : Service() {
       startSound(soundUri)
       startVibration()
       openWakeScreenIfAllowed(taskId)
+      handler.postDelayed(boostIfUntouched, UNTOUCHED_BOOST_MS)
     }
     handler.removeCallbacks(autoStop)
     handler.postDelayed(autoStop, MAX_RING_MS)
@@ -144,7 +163,10 @@ class AlarmRingService : Service() {
   private fun releaseEverything() {
     handler.removeCallbacks(autoStop)
     handler.removeCallbacks(rampStep)
+    handler.removeCallbacks(boostIfUntouched)
+    restoreAlarmVolume()
     quiet = false
+    touched = false
     volume = START_VOLUME
     try {
       player?.stop()
@@ -175,6 +197,7 @@ class AlarmRingService : Service() {
             .build()
         )
         mp.setDataSource(this, uri)
+        preferPhoneSpeaker(mp)
         mp.isLooping = true
         mp.prepare()
         volume = START_VOLUME
@@ -191,6 +214,48 @@ class AlarmRingService : Service() {
       }
     }
     Log.e(TAG, "no playable alarm sound; vibration only")
+  }
+
+  /** Nobody touched the alarm: turn the phone's alarm volume up to full. */
+  private fun boostToFullVolume() {
+    if (!isRinging || touched || quiet) return
+    try {
+      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+      if (originalAlarmVolume < 0) originalAlarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+      audio.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
+      Log.i(TAG, "untouched for ${UNTOUCHED_BOOST_MS / 1000}s: alarm volume $originalAlarmVolume -> $max")
+    } catch (e: Exception) {
+      // Do Not Disturb policies can refuse volume changes; the tone still plays.
+      Log.w(TAG, "could not raise alarm volume: ${e.message}")
+    }
+    handler.removeCallbacks(rampStep)
+    volume = 1f
+    applyVolume(volume)
+    if (vibrator == null) startVibration()
+  }
+
+  private fun restoreAlarmVolume() {
+    if (originalAlarmVolume < 0) return
+    try {
+      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      audio.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
+    } catch (_: Exception) {
+    }
+    originalAlarmVolume = -1
+  }
+
+  /** Ring on the phone's own speaker even when earbuds or a headset are connected. */
+  private fun preferPhoneSpeaker(mp: MediaPlayer) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    try {
+      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val speaker = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+      if (speaker != null) mp.setPreferredDevice(speaker)
+    } catch (e: Exception) {
+      Log.w(TAG, "could not route to the phone speaker: ${e.message}")
+    }
   }
 
   @Suppress("DEPRECATION")
@@ -297,6 +362,8 @@ class AlarmRingService : Service() {
     private const val RAMP_MS = 30_000L
     private const val RAMP_TICK_MS = 1_000L
     private const val RAMP_INCREMENT = (1f - START_VOLUME) / (RAMP_MS / RAMP_TICK_MS)
+    /** Full phone alarm volume if the ringing screen is still untouched after this long. */
+    private const val UNTOUCHED_BOOST_MS = 90_000L
 
     @Volatile
     private var instance: AlarmRingService? = null

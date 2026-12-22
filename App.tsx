@@ -4,7 +4,7 @@
 // Screens live in src/screens; this file owns the shared state they act on.
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, AppState, Share } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible';
@@ -50,10 +50,20 @@ import {
   isCheckInAlarm,
   scheduleCheckIn,
   cancelCheckIn,
+  isTestAlarm,
+  scheduleTestAlarm,
+  finishTestAlarm,
+  TEST_ALARM_DONE_KEY,
+  checkForMissedAlarm,
+  dismissMissedAlarm,
+  getRingReadiness,
+  openExactAlarmSettings,
+  type MissedAlarm,
 } from './src/services/alarm';
+import { volumeWarning } from './src/services/missedAlarms';
 import { scheduleBedtimeReminder, cancelBedtimeReminder } from './src/services/bedtime';
 import { initSubscriptionService, getSubscriptionStatus, type SubscriptionTier } from './src/services/subscription';
-import { openAppSettings } from './src/services/systemSettings';
+import { openAppSettings, showOemSetupGuide } from './src/services/systemSettings';
 import { useLockScreenAccess } from './src/hooks/useLockScreenAccess';
 import { navigationRef, navigate, goBack, type RootStackParamList } from './src/navigation/navigation';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -72,6 +82,7 @@ import { GoodThingScreen } from './src/screens/morning/GoodThingScreen';
 import { DoneScreen } from './src/screens/morning/DoneScreen';
 import { CantDoScreen } from './src/screens/morning/CantDoScreen';
 import { CheckInScreen } from './src/screens/morning/CheckInScreen';
+import { TestRingScreen } from './src/screens/morning/TestRingScreen';
 import { LoadingView, StartupErrorView } from './src/components/StartupStatus';
 import {
   initAnalytics,
@@ -121,17 +132,21 @@ export default function App() {
   const [savedLine, setSavedLine] = useState('');
   const [doneRitual, setDoneRitual] = useState<Task | null>(null);
   const [checkInAt, setCheckInAt] = useState<Date | null>(null);
+  // Missed-alarm card and the "Ring in 1 minute" test alarm.
+  const [missedAlarm, setMissedAlarm] = useState<MissedAlarm | null>(null);
+  const [testAlarmDone, setTestAlarmDone] = useState(true);
+  const [testAlarmAt, setTestAlarmAt] = useState<Date | null>(null);
 
   const lockScreen = useLockScreenAccess();
 
   // A ringing alarm that asked for its screen before navigation was ready
   // (during startup the loading screen is shown, so navigate() would no-op).
-  const pendingWakeRef = useRef<'Wake' | 'CheckIn' | null>(null);
+  const pendingWakeRef = useRef<'Wake' | 'CheckIn' | 'TestRing' | null>(null);
 
-  // The "Still up?" follow-up opens its own screen; every other alarm opens
-  // the ringing screen.
+  // The "Still up?" follow-up and the test alarm open their own screens; every
+  // other alarm opens the ringing screen.
   const goToWake = (taskId?: string | null) => {
-    const route = isCheckInAlarm(taskId) ? 'CheckIn' : 'Wake';
+    const route = isCheckInAlarm(taskId) ? 'CheckIn' : isTestAlarm(taskId) ? 'TestRing' : 'Wake';
     if (navigationRef.isReady()) {
       navigationRef.navigate(route);
     } else {
@@ -141,6 +156,14 @@ export default function App() {
 
   // An alarm that fires while the app is already open (warm start).
   useEffect(() => addNativeAlarmListener((taskId) => goToWake(taskId)), []);
+
+  // Coming back to the app: did an alarm fail to ring while it was away?
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkForMissedAlarm().then(setMissedAlarm);
+    });
+    return () => sub.remove();
+  }, []);
 
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
@@ -176,6 +199,8 @@ export default function App() {
         }
         // Ringing now: open the wake screen as soon as navigation is ready.
         if (restore.coldStartFired) goToWake(restore.coldStartTaskId);
+        setMissedAlarm(await checkForMissedAlarm());
+        setTestAlarmDone((await getSetting(TEST_ALARM_DONE_KEY)) === '1');
         await lockScreen.refresh();
         await initSubscriptionService();
         const { tier } = await getSubscriptionStatus();
@@ -341,6 +366,49 @@ export default function App() {
     await resyncAlarms(false);
     setCheckInAt(await scheduleCheckIn());
     navigate('Home');
+  };
+
+  // "Ring in 1 minute": hear the real alarm once while awake.
+  const onTestAlarm = async () => {
+    const readiness = await getRingReadiness();
+    const warning = readiness ? volumeWarning(readiness) : null;
+    const at = await scheduleTestAlarm();
+    if (!at) {
+      Alert.alert('Could not set the test alarm', 'Check that KindRise is allowed to set alarms in Settings.');
+      return;
+    }
+    setTestAlarmAt(at);
+    Alert.alert(
+      'Test alarm set',
+      `${warning ? `${warning}\n\n` : ''}It rings in 1 minute. Lock the phone to test it the way it rings in the morning.`
+    );
+  };
+
+  const onTestAlarmOff = async () => {
+    await stopAlarmSound();
+    await finishTestAlarm();
+    setTestAlarmDone(true);
+    setTestAlarmAt(null);
+    navigate('Home');
+  };
+
+  const onDismissTestAlarmCard = async () => {
+    await setSetting(TEST_ALARM_DONE_KEY, '1');
+    setTestAlarmDone(true);
+  };
+
+  const onFixMissedAlarm = async () => {
+    const fix = missedAlarm?.fix;
+    if (fix === 'exact-alarms') await openExactAlarmSettings();
+    else if (fix === 'notifications') await openAppSettings();
+    else if (fix === 'battery') showOemSetupGuide();
+    if (missedAlarm) await dismissMissedAlarm(missedAlarm.at);
+    setMissedAlarm(null);
+  };
+
+  const onDismissMissedAlarm = async () => {
+    if (missedAlarm) await dismissMissedAlarm(missedAlarm.at);
+    setMissedAlarm(null);
   };
 
   const onCheckInUp = async () => {
@@ -543,6 +611,13 @@ export default function App() {
                     setEditingInitialTime(time);
                     navigate('EditAlarm');
                   }}
+                  missedAlarm={missedAlarm}
+                  onFixMissedAlarm={() => void onFixMissedAlarm()}
+                  onDismissMissedAlarm={() => void onDismissMissedAlarm()}
+                  showTestAlarmCard={!testAlarmDone && alarmStatus === 'scheduled'}
+                  testAlarmAt={testAlarmAt}
+                  onTestAlarm={() => void onTestAlarm()}
+                  onDismissTestAlarm={() => void onDismissTestAlarmCard()}
                 />
               )}
             </Stack.Screen>
@@ -582,6 +657,9 @@ export default function App() {
             <Stack.Screen name="CheckIn" options={{ gestureEnabled: false, animation: 'fade' }}>
               {() => <CheckInScreen onUp={() => void onCheckInUp()} />}
             </Stack.Screen>
+            <Stack.Screen name="TestRing" options={{ gestureEnabled: false, animation: 'fade' }}>
+              {() => <TestRingScreen onTurnOff={() => void onTestAlarmOff()} />}
+            </Stack.Screen>
             <Stack.Screen name="Reveal" options={{ gestureEnabled: false }}>
               {() => (
                 <TaskRevealScreen
@@ -620,6 +698,7 @@ export default function App() {
                   analyticsEnabled={analyticsConsent === 'granted'}
                   onChangeAnalytics={(granted) => void onChangeAnalyticsConsent(granted)}
                   onExportJournal={() => void onExportJournal()}
+                  onTestAlarm={() => void onTestAlarm()}
                   onManageAlarms={() => navigate('AlarmsList')}
                   onUpgrade={() => navigate('Premium')}
                   onBack={goBack}

@@ -9,6 +9,7 @@ import { RitualEvidence } from '../components/RitualEvidence';
 import type { PickResult } from '../services/dailyPick';
 import { describeNextAlarm, type NextAlarm } from '../services/scheduleHelper';
 import type { AlarmSyncResult } from '../services/alarmSync';
+import type { MissedAlarm } from '../services/alarm';
 import { showOemSetupGuide } from '../services/systemSettings';
 import { StreakHistoryDots } from '../components/StreakHistoryDots';
 import { OnboardingCard } from '../components/OnboardingCard';
@@ -36,6 +37,13 @@ type Props = {
   onFixLockScreenAccess: () => void;
   onRevealNow: () => void;
   onSetAlarmAt: (time: string) => void;
+  missedAlarm: MissedAlarm | null;
+  onFixMissedAlarm: () => void;
+  onDismissMissedAlarm: () => void;
+  showTestAlarmCard: boolean;
+  testAlarmAt: Date | null;
+  onTestAlarm: () => void;
+  onDismissTestAlarm: () => void;
 };
 
 const CHAIN_EMOJI: Record<string, string> = { body: '🧘', mind: '🧠', brain: '💡' };
@@ -58,6 +66,13 @@ export function HomeScreen({
   onFixLockScreenAccess,
   onRevealNow,
   onSetAlarmAt,
+  missedAlarm,
+  onFixMissedAlarm,
+  onDismissMissedAlarm,
+  showTestAlarmCard,
+  testAlarmAt,
+  onTestAlarm,
+  onDismissTestAlarm,
 }: Props) {
   // The welcome card is for people who haven't finished a ritual yet; "Got it"
   // hides it until the next launch.
@@ -94,6 +109,44 @@ export function HomeScreen({
       </View>
 
       {showWelcome ? <OnboardingCard onDismiss={() => setWelcomeDismissed(true)} /> : null}
+
+      {missedAlarm ? (
+        <View style={[styles.card, styles.missedCard]} accessibilityRole="alert">
+          <Text style={styles.missedTitle}>{missedAlarm.message}</Text>
+          <Text style={styles.consentBody}>Likely cause: {missedAlarm.reason}</Text>
+          <View style={styles.consentRow}>
+            {missedAlarm.fix ? (
+              <TouchableOpacity style={[styles.smallBtn, styles.flex]} onPress={onFixMissedAlarm} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Fix it</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={[styles.consentNo, styles.flex]} onPress={onDismissMissedAlarm} accessibilityRole="button">
+              <Text style={styles.consentNoText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
+      {showTestAlarmCard ? (
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>HEAR YOUR ALARM ONCE</Text>
+          <Text style={styles.consentBody}>
+            {testAlarmAt
+              ? `Your test alarm rings at ${testAlarmAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Lock the phone to test it the way it rings in the morning.`
+              : 'Ring a test alarm in 1 minute, so you know it works before tomorrow morning.'}
+          </Text>
+          {testAlarmAt ? null : (
+            <View style={styles.consentRow}>
+              <TouchableOpacity style={[styles.smallBtn, styles.flex]} onPress={onTestAlarm} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Ring in 1 minute</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.consentNo, styles.flex]} onPress={onDismissTestAlarm} accessibilityRole="button">
+                <Text style={styles.consentNoText}>Not now</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      ) : null}
 
       {Platform.OS === 'android' && !alarmHelpDismissed ? (
         <TouchableOpacity style={styles.alarmHelpCard} onPress={showOemSetupGuide} activeOpacity={0.85}>
@@ -270,6 +323,8 @@ export function HomeScreen({
 }
 
 const styles = StyleSheet.create({
+  missedCard: { borderWidth: 1.5, borderColor: colors.warning },
+  missedTitle: { ...typography.heading, color: colors.ink, marginBottom: spacing.xs },
   flex: { flex: 1 },
   brandCol: { flexShrink: 1, gap: 2 },
   consentBody: { ...typography.body, color: colors.ink, marginTop: spacing.xs },

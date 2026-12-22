@@ -31,6 +31,7 @@ interface Props {
   analyticsEnabled: boolean;
   onChangeAnalytics: (enabled: boolean) => void;
   onExportJournal: () => void;
+  onTestAlarm: () => void;
 }
 
 const THEMES: Array<{ key: string; label: string; emoji: string; color: string }> = [
@@ -56,6 +57,7 @@ export function SettingsScreen({
   analyticsEnabled,
   onChangeAnalytics,
   onExportJournal,
+  onTestAlarm,
 }: Props) {
   const [resetting, setResetting] = useState(false);
   const [bedtimeInput, setBedtimeInput] = useState(bedtime);
@@ -169,7 +171,10 @@ export function SettingsScreen({
         <Text style={styles.sectionTitle}>Alarms</Text>
         <Text style={styles.sectionSub}>Set your wake-up times and the days they ring.</Text>
         <TouchableOpacity style={styles.resetBtn} onPress={onManageAlarms}>
-          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>⏰ Manage Alarms</Text>
+          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>⏰ Manage alarms</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.resetBtn} onPress={onTestAlarm} accessibilityRole="button">
+          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>Test my alarm (rings in 1 minute)</Text>
         </TouchableOpacity>
       </View>
 

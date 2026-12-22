@@ -48,6 +48,8 @@ type NativeAlarmSchedulerModule = NativeModule<{
   setShowWhenLocked(show: boolean): Promise<boolean>;
   canDrawOverlays(): Promise<boolean>;
   openOverlaySettings(): Promise<boolean>;
+  getRingLog(): Promise<RingLog>;
+  getRingReadiness(): Promise<RingReadiness>;
   addListener(
     eventName: 'onAlarmFire',
     listener: (event: { taskId: string; taskText: string; fireAt: number }) => void
@@ -61,6 +63,23 @@ export type ScheduleParams = {
   preWakeWindowMinutes?: number;
   /** file:// URI of the tone to ring with; the phone's default alarm tone if missing. */
   soundUri?: string;
+};
+
+/** One alarm in the ring log: its ID and a time in milliseconds. */
+export type RingLogEntry = { taskId: string; at: number };
+
+/** Alarms booked with Android, and alarms that really fired. */
+export type RingLog = { expected: RingLogEntry[]; fired: RingLogEntry[] };
+
+/** Everything that can stop an alarm ringing or being heard. */
+export type RingReadiness = {
+  alarmVolume: number;
+  maxAlarmVolume: number;
+  exactAlarms: boolean;
+  fullScreen: boolean;
+  overlay: boolean;
+  batteryUnrestricted: boolean;
+  notifications: boolean;
 };
 
 const nativeModule = requireNativeModule<NativeAlarmSchedulerModule>('AlarmScheduler');
@@ -98,6 +117,12 @@ export const AlarmScheduler = {
   canDrawOverlays: (): Promise<boolean> => nativeModule.canDrawOverlays(),
 
   openOverlaySettings: (): Promise<boolean> => nativeModule.openOverlaySettings(),
+
+  /** Alarms booked with Android and alarms that really fired (missed-alarm card). */
+  getRingLog: (): Promise<RingLog> => nativeModule.getRingLog(),
+
+  /** Alarm volume, permissions and battery state, for the test alarm and missed-alarm card. */
+  getRingReadiness: (): Promise<RingReadiness> => nativeModule.getRingReadiness(),
 
   cancelAlarm: (taskId: string): Promise<void> =>
     nativeModule.cancelAlarm(taskId),
