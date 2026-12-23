@@ -139,6 +139,8 @@ class AlarmRingService : Service() {
     // A second start (e.g. JS asks to ring while the native alarm already rings)
     // must not restart the tone from the beginning or stack players.
     if (!isRinging) {
+      // Before isRinging is set, or a leftover from a killed ring is skipped.
+      restoreLeftoverVolume(this)
       isRinging = true
       acquireWakeLock()
       startSound(soundUri)
@@ -237,6 +239,8 @@ class AlarmRingService : Service() {
         return
       }
       boostedTo = now + 1
+      // Saved first: if Android kills the app mid-rise, the next start puts it back.
+      saveBoost(this, originalAlarmVolume, boostedTo)
       audio.setStreamVolume(AudioManager.STREAM_ALARM, boostedTo, 0)
       handler.postDelayed(boostStep, boostTickMs)
     } catch (e: Exception) {
@@ -250,6 +254,7 @@ class AlarmRingService : Service() {
     try {
       val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
       audio.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
+      if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == originalAlarmVolume) clearBoost(this)
     } catch (_: Exception) {
     }
     originalAlarmVolume = -1
@@ -377,6 +382,50 @@ class AlarmRingService : Service() {
     private const val UNTOUCHED_BOOST_MS = 90_000L
     /** How long that rise takes, whatever volume it starts from. */
     private const val BOOST_MS = 30_000L
+
+    private const val BOOST_PREFS = "alarm_volume_boost"
+    private const val KEY_ORIGINAL = "original"
+    private const val KEY_BOOSTED_TO = "boostedTo"
+
+    private fun boostPrefs(context: Context) =
+      context.getSharedPreferences(BOOST_PREFS, Context.MODE_PRIVATE)
+
+    /** commit(), not apply(): a kill straight after must not lose it. */
+    private fun saveBoost(context: Context, original: Int, boostedTo: Int) {
+      boostPrefs(context).edit().putInt(KEY_ORIGINAL, original).putInt(KEY_BOOSTED_TO, boostedTo).commit()
+    }
+
+    private fun clearBoost(context: Context) {
+      boostPrefs(context).edit().clear().commit()
+    }
+
+    /**
+     * If the last ring was killed while the volume was raised, put the user's
+     * own alarm volume back. Runs when the app opens and before the next ring.
+     * A volume that no longer matches ours was changed by the user: leave it.
+     */
+    @JvmStatic
+    fun restoreLeftoverVolume(context: Context) {
+      if (isRinging) return
+      try {
+        val prefs = boostPrefs(context)
+        val original = prefs.getInt(KEY_ORIGINAL, -1)
+        if (original < 0) return
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val boostedTo = prefs.getInt(KEY_BOOSTED_TO, -1)
+        // Killed between saving a step and making it: the volume is one below.
+        if (now == boostedTo || now == boostedTo - 1) {
+          audio.setStreamVolume(AudioManager.STREAM_ALARM, original, 0)
+          // Android 17 can ignore the change without an error: keep it for next time.
+          if (audio.getStreamVolume(AudioManager.STREAM_ALARM) != original) return
+          Log.i(TAG, "last ring was cut off: alarm volume put back from $now to $original")
+        }
+        clearBoost(context)
+      } catch (e: Exception) {
+        Log.w(TAG, "could not put the alarm volume back: ${e.message}")
+      }
+    }
 
     @Volatile
     private var instance: AlarmRingService? = null

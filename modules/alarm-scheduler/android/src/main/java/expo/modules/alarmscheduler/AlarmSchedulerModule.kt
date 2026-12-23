@@ -58,6 +58,10 @@ class AlarmSchedulerModule : Module() {
     // `getLastFiredAlarm()` on launch and routes accordingly.
     Events("onAlarmFire")
 
+    // A ring killed while its volume was raised leaves the phone's alarm volume
+    // high. OnCreate covers a cold start; OnActivityEntersForeground a return to the app.
+    OnCreate { appContext.reactContext?.let { AlarmRingService.restoreLeftoverVolume(it) } }
+
     AsyncFunction("scheduleAlarm") { params: Map<String, Any>, promise: Promise ->
       val context = appContext.reactContext!!
           ?: return@AsyncFunction promise.reject("NO_CONTEXT", "No react context available", null)
@@ -427,6 +431,7 @@ class AlarmSchedulerModule : Module() {
     // Cold start from the alarm notification: show over the lock screen at once,
     // without waiting several seconds for JS to load.
     OnActivityEntersForeground {
+      appContext.reactContext?.let { AlarmRingService.restoreLeftoverVolume(it) }
       val activity = appContext.currentActivity ?: return@OnActivityEntersForeground
       if (activity.intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true) {
         activity.runOnUiThread { applyShowWhenLocked(activity, true) }
