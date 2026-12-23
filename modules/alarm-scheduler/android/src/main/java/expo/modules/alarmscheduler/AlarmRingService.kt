@@ -24,9 +24,17 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import kotlin.math.pow
 
 /**
  * AlarmRingService: rings the alarm like a real clock app.
@@ -45,7 +53,7 @@ import androidx.core.content.ContextCompat
  *
  * Two guards so the alarm is heard:
  *   - If nobody touches the ringing screen for UNTOUCHED_BOOST_MS, the phone's
- *     alarm volume rises to full, one step at a time over BOOST_MS (restored
+ *     alarm volume rises evenly to full over BOOST_MS (restored
  *     when the alarm stops). A low alarm volume setting would otherwise make
  *     the gentle ramp inaudible.
  *   - The tone always plays on the phone's own speaker, even with earbuds or a
@@ -53,7 +61,14 @@ import androidx.core.content.ContextCompat
  */
 class AlarmRingService : Service() {
 
+  // The tune plays on ExoPlayer, which loops without a gap. MediaPlayer pauses
+  // for a moment at every repeat, so it is only the backup.
+  private var tunePlayer: ExoPlayer? = null
   private var player: MediaPlayer? = null
+  private val tuneWatchdog = Runnable {
+    if (tunePlayer != null && tunePlayer?.isPlaying != true) useBackup("the tune did not start")
+  }
+  private var backupUri: String? = null
   private var vibrator: Vibrator? = null
   private var wakeLock: PowerManager.WakeLock? = null
   private val handler = Handler(Looper.getMainLooper())
@@ -68,8 +83,19 @@ class AlarmRingService : Service() {
   private var touched = false
   private var originalAlarmVolume = -1
   private var boostedTo = -1
-  private var boostTickMs = 0L
   private val boostStep = Runnable { raiseAlarmVolume() }
+
+  // The phone's volume only moves in steps people can hear. Each step up is
+  // hidden by turning the tune down by the same amount, then easing it back.
+  private var trimDb = 0f
+  private var trimPerTickDb = 0f
+  private val trimStep = object : Runnable {
+    override fun run() {
+      trimDb = (trimDb + trimPerTickDb).coerceAtMost(0f)
+      applyVolume(if (quiet) QUIET_VOLUME else volume)
+      if (trimDb < 0f) handler.postDelayed(this, RAMP_TICK_MS)
+    }
+  }
   private val rampStep = object : Runnable {
     override fun run() {
       if (quiet) return
@@ -86,8 +112,10 @@ class AlarmRingService : Service() {
 
   override fun onBind(intent: Intent?): IBinder? = null
 
-  private fun applyVolume(v: Float) {
+  private fun applyVolume(level: Float) {
+    val v = level * 10f.pow(trimDb / 20f)
     try {
+      tunePlayer?.volume = v
       player?.setVolume(v, v)
     } catch (_: Exception) {
     }
@@ -169,6 +197,11 @@ class AlarmRingService : Service() {
     handler.removeCallbacks(autoStop)
     handler.removeCallbacks(rampStep)
     handler.removeCallbacks(boostStep)
+    handler.removeCallbacks(trimStep)
+    handler.removeCallbacks(tuneWatchdog)
+    trimDb = 0f
+    tunePlayer?.release()
+    tunePlayer = null
     restoreAlarmVolume()
     quiet = false
     touched = false
@@ -187,6 +220,57 @@ class AlarmRingService : Service() {
   }
 
   private fun startSound(soundUri: String?) {
+    volume = START_VOLUME
+    handler.removeCallbacks(rampStep)
+    handler.postDelayed(rampStep, RAMP_TICK_MS)
+    if (soundUri.isNullOrBlank() || !startTune(soundUri)) startBackup(soundUri)
+  }
+
+  /** Loop the chosen tune without a gap. False if it could not be set up. */
+  @OptIn(UnstableApi::class)
+  private fun startTune(soundUri: String): Boolean {
+    backupUri = soundUri
+    return try {
+      val exo = ExoPlayer.Builder(this).build()
+      tunePlayer = exo
+      exo.setAudioAttributes(
+        androidx.media3.common.AudioAttributes.Builder()
+          .setUsage(C.USAGE_ALARM)
+          .setContentType(C.AUDIO_CONTENT_TYPE_SONIFICATION)
+          .build(),
+        /* handleAudioFocus= */ false
+      )
+      phoneSpeaker()?.let { exo.setPreferredAudioDevice(it) }
+      exo.addListener(object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) = useBackup("${error.errorCodeName}")
+      })
+      exo.repeatMode = Player.REPEAT_MODE_ONE
+      exo.setMediaItem(MediaItem.fromUri(soundUri))
+      applyVolume(volume)
+      exo.prepare()
+      exo.play()
+      handler.postDelayed(tuneWatchdog, TUNE_START_LIMIT_MS)
+      Log.i(TAG, "ringing with $soundUri (rising from $START_VOLUME over ${RAMP_MS / 1000}s)")
+      true
+    } catch (e: Exception) {
+      Log.w(TAG, "could not play $soundUri: ${e.message}")
+      tunePlayer?.release()
+      tunePlayer = null
+      false
+    }
+  }
+
+  /** The alarm must ring whatever happens to the tune. */
+  private fun useBackup(reason: String) {
+    if (tunePlayer == null || !isRinging) return
+    Log.w(TAG, "$reason: using the backup player")
+    handler.removeCallbacks(tuneWatchdog)
+    tunePlayer?.release()
+    tunePlayer = null
+    startBackup(backupUri)
+  }
+
+  private fun startBackup(soundUri: String?) {
     val candidates = mutableListOf<Uri>()
     if (!soundUri.isNullOrBlank()) candidates.add(Uri.parse(soundUri))
     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let { candidates.add(it) }
@@ -205,16 +289,14 @@ class AlarmRingService : Service() {
         preferPhoneSpeaker(mp)
         mp.isLooping = true
         mp.prepare()
-        volume = START_VOLUME
-        mp.setVolume(volume, volume)
-        mp.start()
         player = mp
-        handler.removeCallbacks(rampStep)
-        handler.postDelayed(rampStep, RAMP_TICK_MS)
-        Log.i(TAG, "ringing with $uri (rising from $START_VOLUME over ${RAMP_MS / 1000}s)")
+        applyVolume(if (quiet) QUIET_VOLUME else volume)
+        mp.start()
+        Log.i(TAG, "backup player ringing with $uri")
         return
       } catch (e: Exception) {
         Log.w(TAG, "could not play $uri: ${e.message}")
+        player = null
         mp.release()
       }
     }
@@ -231,7 +313,6 @@ class AlarmRingService : Service() {
       if (now >= max) return
       if (originalAlarmVolume < 0) {
         originalAlarmVolume = now
-        boostTickMs = BOOST_MS / (max - now)
         Log.i(TAG, "untouched for ${UNTOUCHED_BOOST_MS / 1000}s: raising alarm volume $now -> $max")
       } else if (now != boostedTo) {
         // Someone pressed the volume keys, or the phone refused the change.
@@ -241,12 +322,31 @@ class AlarmRingService : Service() {
       boostedTo = now + 1
       // Saved first: if Android kills the app mid-rise, the next start puts it back.
       saveBoost(this, originalAlarmVolume, boostedTo)
+
+      // Bigger steps get more time, so the sound rises at an even rate.
+      val stepDb = (volumeDb(audio, boostedTo) - volumeDb(audio, now)).coerceAtLeast(0.5f)
+      val totalDb = (volumeDb(audio, max) - volumeDb(audio, originalAlarmVolume)).coerceAtLeast(1f)
+      val stepMs = (BOOST_MS * stepDb / totalDb).toLong().coerceAtLeast(RAMP_TICK_MS)
+      trimDb -= stepDb
+      trimPerTickDb = -trimDb * RAMP_TICK_MS / stepMs
+      applyVolume(volume)
       audio.setStreamVolume(AudioManager.STREAM_ALARM, boostedTo, 0)
-      handler.postDelayed(boostStep, boostTickMs)
+      handler.removeCallbacks(trimStep)
+      handler.postDelayed(trimStep, RAMP_TICK_MS)
+      handler.postDelayed(boostStep, stepMs)
     } catch (e: Exception) {
       // Do Not Disturb policies can refuse volume changes; the tone still plays.
       Log.w(TAG, "could not raise alarm volume: ${e.message}")
     }
+  }
+
+  /** How loud a volume setting is on the phone's speaker, in decibels. */
+  private fun volumeDb(audio: AudioManager, index: Int): Float {
+    val steps = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) - index
+    val even = -steps * EVEN_STEP_DB
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return even
+    val real = audio.getStreamVolumeDb(AudioManager.STREAM_ALARM, index, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+    return if (real.isFinite() && real > SILENT_DB) real else even
   }
 
   private fun restoreAlarmVolume() {
@@ -262,13 +362,17 @@ class AlarmRingService : Service() {
   }
 
   /** Ring on the phone's own speaker even when earbuds or a headset are connected. */
+  private fun phoneSpeaker(): AudioDeviceInfo? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+    val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+      .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+  }
+
   private fun preferPhoneSpeaker(mp: MediaPlayer) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
     try {
-      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-      val speaker = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-      if (speaker != null) mp.setPreferredDevice(speaker)
+      phoneSpeaker()?.let { mp.setPreferredDevice(it) }
     } catch (e: Exception) {
       Log.w(TAG, "could not route to the phone speaker: ${e.message}")
     }
@@ -376,12 +480,17 @@ class AlarmRingService : Service() {
     private const val START_VOLUME = 0.15f
     private const val QUIET_VOLUME = 0.06f
     private const val RAMP_MS = 30_000L
-    private const val RAMP_TICK_MS = 1_000L
+    private const val RAMP_TICK_MS = 100L
+    /** If the tune is not playing by now, ring with the backup player. */
+    private const val TUNE_START_LIMIT_MS = 3_000L
     private const val RAMP_INCREMENT = (1f - START_VOLUME) / (RAMP_MS / RAMP_TICK_MS)
     /** Raise the phone's alarm volume if the ringing screen is still untouched after this long. */
     private const val UNTOUCHED_BOOST_MS = 90_000L
     /** How long that rise takes, whatever volume it starts from. */
     private const val BOOST_MS = 30_000L
+    /** Used when the phone does not say how loud each volume step is. */
+    private const val EVEN_STEP_DB = 3f
+    private const val SILENT_DB = -90f
 
     private const val BOOST_PREFS = "alarm_volume_boost"
     private const val KEY_ORIGINAL = "original"
