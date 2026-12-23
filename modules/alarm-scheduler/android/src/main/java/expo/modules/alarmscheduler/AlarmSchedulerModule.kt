@@ -481,10 +481,15 @@ class AlarmSchedulerModule : Module() {
     fun savedSoundUri(context: Context): String? =
       context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(PREF_KEY_SOUND_URI, null)
 
-    /** Let the activity appear over the lock screen and turn the screen on. */
+    /**
+     * Let the activity appear over the lock screen and turn the screen on.
+     * While it does, the volume keys change the alarm volume, not the music.
+     */
     @JvmStatic
     @Suppress("DEPRECATION")
     fun applyShowWhenLocked(activity: Activity, show: Boolean) {
+      activity.volumeControlStream =
+        if (show) AudioManager.STREAM_ALARM else AudioManager.USE_DEFAULT_STREAM_TYPE
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
         activity.setShowWhenLocked(show)
         activity.setTurnScreenOn(show)
