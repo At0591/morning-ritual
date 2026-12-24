@@ -62,10 +62,13 @@ export const fonts = {
   readBold: 'AtkinsonHyperlegible_700Bold',
 };
 
+// No lineHeight on Fraunces text that can hold a g or y. With large text on,
+// Android grows small sizes more than big ones, so a fixed line height ends up
+// shorter than the letters and cuts them off. The font's own line height fits.
 export const typography = {
-  display: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38 },
-  title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30 },
-  heading: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26 },
+  display: { fontFamily: fonts.display, fontSize: 32, includeFontPadding: false },
+  title: { fontFamily: fonts.display, fontSize: 24, includeFontPadding: false },
+  heading: { fontFamily: fonts.display, fontSize: 20, includeFontPadding: false },
   body: { fontFamily: fonts.read, fontSize: 16, lineHeight: 22 },
   bodyBold: { fontFamily: fonts.readBold, fontSize: 16, lineHeight: 22 },
   caption: { fontFamily: fonts.read, fontSize: 13, lineHeight: 18 },

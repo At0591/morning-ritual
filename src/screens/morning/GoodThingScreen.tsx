@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingTop: 64, paddingBottom: 16, paddingHorizontal: 24 },
   kicker: { fontFamily: fonts.read, fontSize: 15, color: brand.mist },
-  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: brand.white, marginTop: 6 },
+  title: { fontFamily: fonts.display, fontSize: 28, includeFontPadding: false, color: brand.white, marginTop: 6 },
   input: {
     marginTop: 20, marginBottom: 12, minHeight: 100, borderRadius: 16, padding: 14,
     borderWidth: 1.5, borderColor: 'rgba(154,163,199,0.5)', backgroundColor: 'rgba(255,255,255,0.07)',

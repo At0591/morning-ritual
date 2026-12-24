@@ -392,7 +392,6 @@ const styles = StyleSheet.create({
   cardText: {
     ...typography.heading,
     color: colors.ink,
-    lineHeight: 30,
     marginBottom: spacing.md,
   },
   cardMeta: {
