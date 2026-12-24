@@ -69,7 +69,7 @@ export const typography = {
   body: { fontFamily: fonts.read, fontSize: 16, lineHeight: 22 },
   bodyBold: { fontFamily: fonts.readBold, fontSize: 16, lineHeight: 22 },
   caption: { fontFamily: fonts.read, fontSize: 13, lineHeight: 18 },
-  micro: { fontFamily: fonts.readBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8 },
+  micro: { fontFamily: fonts.readBold, fontSize: 13, lineHeight: 18 },
 };
 
 export const shadows = {

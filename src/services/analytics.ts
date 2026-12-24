@@ -105,20 +105,12 @@ export function trackAlarmFired(properties: { taskId: string; source: 'native' |
   trackEvent('Alarm_Fired', properties);
 }
 
-export function trackTaskRevealed(properties: { taskTheme: string }) {
-  trackEvent('Task_Revealed', properties);
-}
-
 export function trackTaskSnoozed(properties: { taskTheme: string; snoozeDurationMins: number }) {
   trackEvent('Task_Snoozed', properties);
 }
 
 export function trackTaskSkipped(properties: { taskTheme: string }) {
   trackEvent('Task_Skipped', properties);
-}
-
-export function trackVerificationStart(properties: { taskTheme: string; verificationMode: string }) {
-  trackEvent('Verification_Start', properties);
 }
 
 export function trackTaskCompleted(properties: { taskTheme: string; verificationMode: string }) {

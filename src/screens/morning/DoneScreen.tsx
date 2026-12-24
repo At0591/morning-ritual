@@ -28,13 +28,13 @@ export function DoneScreen({ line, streakCount, ritual, checkInAt, onRitualDone,
       {streakCount > 1 ? <Text style={styles.muted}>{streakCount} mornings in a row.</Text> : null}
 
       <View style={styles.card}>
-        <Text style={styles.label}>SAVED TO YOUR JOURNAL</Text>
+        <Text style={styles.label}>Saved to your journal</Text>
         <Text style={styles.line}>"{line}"</Text>
       </View>
 
       {ritual ? (
         <View style={styles.card}>
-          <Text style={styles.label}>TODAY'S RITUAL · OPTIONAL · ~{ritual.estSeconds}s</Text>
+          <Text style={styles.label}>Today's ritual, optional</Text>
           <Text style={styles.ritualText}>{ritual.text}</Text>
           {ritual.whyItMatters ? <Text style={styles.why}>{ritual.whyItMatters}</Text> : null}
           <RitualEvidence task={ritual} />
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     backgroundColor: brand.white, borderRadius: 22, padding: 18, marginTop: 16,
     shadowColor: brand.ink, shadowOpacity: 0.06, shadowRadius: 12, elevation: 2,
   },
-  label: { fontFamily: fonts.readBold, fontSize: 12, letterSpacing: 1, color: brand.stone },
+  label: { fontFamily: fonts.readBold, fontSize: 12, color: brand.stone },
   line: { fontFamily: fonts.read, fontSize: 18, color: brand.ink, marginTop: 6, fontStyle: 'italic' },
   ritualText: { fontFamily: fonts.display, fontSize: 21, lineHeight: 27, color: brand.ink, marginTop: 6 },
   why: { fontFamily: fonts.read, fontSize: 15, lineHeight: 21, color: brand.stone, marginTop: 6 },

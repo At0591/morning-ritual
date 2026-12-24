@@ -13,6 +13,8 @@ interface Props {
   onSave: () => void;
 }
 
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 export function EditAlarmScreen({ alarmId, initialTime, onBack, onSave }: Props) {
   const [time, setTime] = useState(new Date());
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -101,7 +103,7 @@ export function EditAlarmScreen({ alarmId, initialTime, onBack, onSave }: Props)
         {/* Time */}
         <View style={styles.section}>
           <Text style={styles.label}>Time</Text>
-          <TouchableOpacity style={styles.timeBtn} onPress={() => setShowTimePicker(true)}>
+          <TouchableOpacity style={styles.timeBtn} onPress={() => setShowTimePicker(true)} accessibilityRole="button" accessibilityHint="Changes the alarm time">
             <Text style={styles.timeBtnText}>
               {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
@@ -131,6 +133,9 @@ export function EditAlarmScreen({ alarmId, initialTime, onBack, onSave }: Props)
                   key={idx}
                   style={[styles.dayCircle, active && styles.dayCircleActive]}
                   onPress={() => toggleDay(idx)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: active }}
+                  accessibilityLabel={DAY_NAMES[idx]}
                 >
                   <Text style={[styles.dayText, active && styles.dayTextActive]}>{dayChar}</Text>
                 </TouchableOpacity>
@@ -142,7 +147,7 @@ export function EditAlarmScreen({ alarmId, initialTime, onBack, onSave }: Props)
         {/* Smart Wake is out of the launch build (unproven; needed extra permissions). */}
 
         {alarmId && (
-          <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
+          <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete} accessibilityRole="button">
             <Text style={styles.deleteBtnText}>Delete Alarm</Text>
           </TouchableOpacity>
         )}
@@ -198,6 +203,7 @@ const styles = StyleSheet.create({
   timeBtnText: {
     ...typography.heading,
     fontSize: 48,
+    lineHeight: 58,
     color: colors.ink,
   },
   daysRow: {

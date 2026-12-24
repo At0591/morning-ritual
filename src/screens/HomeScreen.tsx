@@ -4,11 +4,14 @@ import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import type { DayHistory, HabitChain, JournalEntry, Streak } from '../db/database';
+import { currentRun } from '../services/streak';
+import { localDateKey } from '../utils/dates';
 import { HorizonMark } from '../components/HorizonMark';
 import { RitualEvidence } from '../components/RitualEvidence';
 import type { PickResult } from '../services/dailyPick';
 import { describeNextAlarm, type NextAlarm } from '../services/scheduleHelper';
 import type { AlarmSyncResult } from '../services/alarmSync';
+import type { MissedAlarm } from '../services/alarm';
 import { showOemSetupGuide } from '../services/systemSettings';
 import { StreakHistoryDots } from '../components/StreakHistoryDots';
 import { OnboardingCard } from '../components/OnboardingCard';
@@ -34,8 +37,14 @@ type Props = {
   onFixAlarmPermission: () => void;
   onRetryAlarm: () => void;
   onFixLockScreenAccess: () => void;
-  onRevealNow: () => void;
   onSetAlarmAt: (time: string) => void;
+  missedAlarm: MissedAlarm | null;
+  onFixMissedAlarm: () => void;
+  onDismissMissedAlarm: () => void;
+  showTestAlarmCard: boolean;
+  testAlarmAt: Date | null;
+  onTestAlarm: () => void;
+  onDismissTestAlarm: () => void;
 };
 
 const CHAIN_EMOJI: Record<string, string> = { body: '🧘', mind: '🧠', brain: '💡' };
@@ -56,14 +65,22 @@ export function HomeScreen({
   onFixAlarmPermission,
   onRetryAlarm,
   onFixLockScreenAccess,
-  onRevealNow,
   onSetAlarmAt,
+  missedAlarm,
+  onFixMissedAlarm,
+  onDismissMissedAlarm,
+  showTestAlarmCard,
+  testAlarmAt,
+  onTestAlarm,
+  onDismissTestAlarm,
 }: Props) {
   // The welcome card is for people who haven't finished a ritual yet; "Got it"
   // hides it until the next launch.
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const showWelcome = streak.totalCompleted === 0 && !welcomeDismissed;
+  const today = localDateKey();
   const activeChains = chains
+    .map((c) => ({ ...c, chainCount: currentRun(c.chainCount, c.lastChainDate, today) }))
     .filter((c) => c.chainCount > 0)
     .sort((a, b) => b.chainCount - a.chainCount)
     .slice(0, 2);
@@ -78,16 +95,10 @@ export function HomeScreen({
           <Text style={styles.appName}>KindRise</Text>
         </View>
         <View style={styles.headerActions}>
-          {streak.currentStreak > 0 && (
-            <View style={styles.streakBadge}>
-              <Text style={styles.streakFlame}>🔥</Text>
-              <Text style={styles.streakNum}>{streak.currentStreak}</Text>
-            </View>
-          )}
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('History')} accessibilityLabel="History">
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('History')} accessibilityRole="button" accessibilityLabel="History">
             <Feather name="clock" size={24} color={colors.ink} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('Settings')} accessibilityLabel="Settings">
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigate('Settings')} accessibilityRole="button" accessibilityLabel="Settings">
             <Feather name="settings" size={24} color={colors.ink} />
           </TouchableOpacity>
         </View>
@@ -95,8 +106,46 @@ export function HomeScreen({
 
       {showWelcome ? <OnboardingCard onDismiss={() => setWelcomeDismissed(true)} /> : null}
 
+      {missedAlarm ? (
+        <View style={[styles.card, styles.missedCard]} accessibilityRole="alert">
+          <Text style={styles.missedTitle}>{missedAlarm.message}</Text>
+          <Text style={styles.consentBody}>Likely cause: {missedAlarm.reason}</Text>
+          <View style={styles.consentRow}>
+            {missedAlarm.fix ? (
+              <TouchableOpacity style={[styles.smallBtn, styles.flex]} onPress={onFixMissedAlarm} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Fix it</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={[styles.consentNo, styles.flex]} onPress={onDismissMissedAlarm} accessibilityRole="button">
+              <Text style={styles.consentNoText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
+      {showTestAlarmCard ? (
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Hear your alarm once</Text>
+          <Text style={styles.consentBody}>
+            {testAlarmAt
+              ? `Your test alarm rings at ${testAlarmAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Lock the phone to test it the way it rings in the morning.`
+              : 'Ring a test alarm in 1 minute, so you know it works before tomorrow morning.'}
+          </Text>
+          {testAlarmAt ? null : (
+            <View style={styles.consentRow}>
+              <TouchableOpacity style={[styles.smallBtn, styles.flex]} onPress={onTestAlarm} accessibilityRole="button">
+                <Text style={styles.smallBtnText}>Ring in 1 minute</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.consentNo, styles.flex]} onPress={onDismissTestAlarm} accessibilityRole="button">
+                <Text style={styles.consentNoText}>Not now</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      ) : null}
+
       {Platform.OS === 'android' && !alarmHelpDismissed ? (
-        <TouchableOpacity style={styles.alarmHelpCard} onPress={showOemSetupGuide} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.alarmHelpCard} onPress={showOemSetupGuide} activeOpacity={0.85} accessibilityRole="button">
           <View style={styles.flex}>
             <Text style={styles.alarmHelpTitle}>Make sure your alarm rings</Text>
             <Text style={styles.alarmHelpBody}>
@@ -108,6 +157,7 @@ export function HomeScreen({
             style={styles.alarmHelpDismiss}
             onPress={onDismissAlarmHelp}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
             accessibilityLabel="Dismiss"
           >
             <Text style={styles.alarmHelpDismissText}>✕</Text>
@@ -116,11 +166,11 @@ export function HomeScreen({
       ) : null}
 
       <View style={styles.affirmationCard}>
-        <Text style={styles.affirmationLabel}>TODAY'S REFLECTION</Text>
+        <Text style={styles.affirmationLabel}>Today's reflection</Text>
         <Text style={styles.affirmationText}>{getTodayAffirmation()}</Text>
       </View>
 
-      <StreakHistoryDots days={history} streakCount={streak.currentStreak} />
+      <StreakHistoryDots days={history} streakCount={currentRun(streak.currentStreak, streak.lastCompletedDate, today, streak.graceDays)} />
 
       {activeChains.length > 0 ? (
         <View style={styles.chainCard}>
@@ -217,7 +267,7 @@ export function HomeScreen({
 
       {analyticsConsent === null ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>HELP IMPROVE THE APP?</Text>
+          <Text style={styles.cardLabel}>Help improve the app?</Text>
           <Text style={styles.consentBody}>
             Share anonymous usage counts, like how many mornings the alarm was turned off. Never your journal or anything
             you type. You can change this in Settings.
@@ -235,7 +285,7 @@ export function HomeScreen({
 
       {journal.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>YOUR JOURNAL</Text>
+          <Text style={styles.cardLabel}>Your journal</Text>
           {journal.slice(0, 3).map((e) => (
             <View key={e.id} style={styles.journalRow}>
               <Text style={styles.journalText}>{e.text}</Text>
@@ -247,16 +297,12 @@ export function HomeScreen({
 
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>{streak.currentStreak}</Text>
-          <Text style={styles.statLabel}>Current</Text>
-        </View>
-        <View style={styles.statBox}>
           <Text style={styles.statValue}>{streak.longestStreak}</Text>
-          <Text style={styles.statLabel}>Longest</Text>
+          <Text style={styles.statLabel}>Longest streak</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{streak.totalCompleted}</Text>
-          <Text style={styles.statLabel}>Total</Text>
+          <Text style={styles.statLabel}>Mornings in total</Text>
         </View>
       </View>
 
@@ -270,6 +316,8 @@ export function HomeScreen({
 }
 
 const styles = StyleSheet.create({
+  missedCard: { borderWidth: 1.5, borderColor: colors.warning },
+  missedTitle: { ...typography.heading, color: colors.ink, marginBottom: spacing.xs },
   flex: { flex: 1 },
   brandCol: { flexShrink: 1, gap: 2 },
   consentBody: { ...typography.body, color: colors.ink, marginTop: spacing.xs },
@@ -307,27 +355,10 @@ const styles = StyleSheet.create({
     ...typography.title,
     color: colors.ink,
   },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FBEFDD',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    marginRight: spacing.xs,
-  },
-  streakFlame: {
-    fontSize: 18,
-    marginRight: spacing.xs,
-  },
-  streakNum: {
-    ...typography.bodyBold,
-    color: colors.warning,
-  },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
@@ -403,23 +434,15 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   smallBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     backgroundColor: colors.sunrise,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
   smallBtnText: {
-    color: '#fff',
-    ...typography.bodyBold,
-  },
-  cta: {
-    backgroundColor: colors.sunrise,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  ctaText: {
     color: '#fff',
     ...typography.bodyBold,
   },

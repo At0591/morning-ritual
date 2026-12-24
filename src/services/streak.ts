@@ -55,3 +55,13 @@ export function nextStreak(state: StreakState, todayKey: string): StreakUpdate {
     alreadyCountedToday: false,
   };
 }
+
+/**
+ * The count to show today for a run of days last extended on `lastDate`.
+ * The stored count only changes on the next completed morning, so a run that
+ * can no longer be continued shows 0 until then.
+ */
+export function currentRun(count: number, lastDate: string | null, todayKey: string, graceDays = 0): number {
+  if (!lastDate) return 0;
+  return daysBetween(lastDate, todayKey) <= graceDays + 1 ? count : 0;
+}

@@ -3,7 +3,7 @@
 // The prompts come from sourced rituals (see services/morningFlow).
 // Stays dark: the alarm is still on.
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cleanJournalText, JOURNAL_MAX_LENGTH } from '../../db/database';
@@ -49,9 +49,12 @@ export function GoodThingScreen({ onSave }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    // Android draws edge to edge, so it no longer resizes the screen for the
+    // keyboard: pad for it on both platforms. The offset leaves out the
+    // navigation bar, which the footer already allows for.
+    <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={-insets.bottom}>
       <StatusBar style="light" />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.kicker}>You're awake. One last thing.</Text>
         <Text style={styles.title}>What's one small good thing about today?</Text>
         <TextInput
@@ -74,19 +77,21 @@ export function GoodThingScreen({ onSave }: Props) {
             <Text style={styles.chipText}>{p.label}</Text>
           </Pressable>
         ))}
-        <View style={styles.spacer} />
+      </ScrollView>
+      {/* Outside the scroll area: the button that stops the alarm is always in view. */}
+      <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
         <Pressable onPress={save} style={styles.save} accessibilityRole="button">
           <Text style={styles.saveText}>Save and stop alarm</Text>
         </Pressable>
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: brand.night },
-  container: { flex: 1, backgroundColor: brand.dusk },
-  content: { flexGrow: 1, paddingTop: 64, paddingBottom: 32, paddingHorizontal: 24 },
+  flex: { flex: 1, backgroundColor: brand.dusk },
+  container: { flex: 1 },
+  content: { paddingTop: 64, paddingBottom: 16, paddingHorizontal: 24 },
   kicker: { fontFamily: fonts.read, fontSize: 15, color: brand.mist },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: brand.white, marginTop: 6 },
   input: {
@@ -100,7 +105,7 @@ const styles = StyleSheet.create({
   },
   chipText: { fontFamily: fonts.read, fontSize: 16, color: brand.white },
   hint: { fontFamily: fonts.readBold, fontSize: 15, color: brand.amber, marginBottom: 4 },
-  spacer: { flex: 1, minHeight: 24 },
+  footer: { paddingTop: 12, paddingHorizontal: 24 },
   save: { backgroundColor: brand.amber, borderRadius: 18, minHeight: 58, alignItems: 'center', justifyContent: 'center' },
   saveText: { fontFamily: fonts.readBold, fontSize: 18, color: brand.ink },
 });

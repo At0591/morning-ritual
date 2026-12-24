@@ -3,7 +3,7 @@ appId: app.kindrise
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "SUNRISE TODAY"
+    visible: "Sunrise today.*"
     timeout: 15000
 - scrollUntilVisible:
     element: "Pick a city"

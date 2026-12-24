@@ -31,6 +31,7 @@ interface Props {
   analyticsEnabled: boolean;
   onChangeAnalytics: (enabled: boolean) => void;
   onExportJournal: () => void;
+  onTestAlarm: () => void;
 }
 
 const THEMES: Array<{ key: string; label: string; emoji: string; color: string }> = [
@@ -56,6 +57,7 @@ export function SettingsScreen({
   analyticsEnabled,
   onChangeAnalytics,
   onExportJournal,
+  onTestAlarm,
 }: Props) {
   const [resetting, setResetting] = useState(false);
   const [bedtimeInput, setBedtimeInput] = useState(bedtime);
@@ -98,7 +100,7 @@ export function SettingsScreen({
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={styles.backBtnText}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Settings</Text>
@@ -107,7 +109,7 @@ export function SettingsScreen({
 
       {/* Premium / upgrade banner */}
       {subscriptionTier === 'free' ? (
-        <TouchableOpacity style={styles.upgradeCard} onPress={onUpgrade} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.upgradeCard} onPress={onUpgrade} activeOpacity={0.85} accessibilityRole="button">
           <View style={{ flex: 1 }}>
             <Text style={styles.upgradeTitle}>Premium is coming</Text>
             <Text style={styles.upgradeSub}>
@@ -134,6 +136,8 @@ export function SettingsScreen({
           <TouchableOpacity
             style={[styles.themeChip, !preferredTheme && styles.themeChipActive]}
             onPress={() => onChangeTheme(null)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: !preferredTheme }}
           >
             <Text style={styles.themeChipEmoji}>🌅</Text>
             <Text style={[styles.themeChipText, !preferredTheme && styles.themeChipTextActive]}>
@@ -149,6 +153,8 @@ export function SettingsScreen({
                 preferredTheme === t.key && { borderColor: t.color },
               ]}
               onPress={() => onChangeTheme(t.key)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: preferredTheme === t.key }}
             >
               <Text style={styles.themeChipEmoji}>{t.emoji}</Text>
               <Text
@@ -168,8 +174,11 @@ export function SettingsScreen({
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Alarms</Text>
         <Text style={styles.sectionSub}>Set your wake-up times and the days they ring.</Text>
-        <TouchableOpacity style={styles.resetBtn} onPress={onManageAlarms}>
-          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>⏰ Manage Alarms</Text>
+        <TouchableOpacity style={styles.resetBtn} onPress={onManageAlarms} accessibilityRole="button">
+          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>⏰ Manage alarms</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.resetBtn} onPress={onTestAlarm} accessibilityRole="button">
+          <Text style={[styles.resetBtnText, { color: colors.sunrise }]}>Test my alarm (rings in 1 minute)</Text>
         </TouchableOpacity>
       </View>
 
@@ -185,6 +194,8 @@ export function SettingsScreen({
             key={s.id}
             style={[styles.soundRow, selectedSound === s.id && styles.soundRowActive]}
             onPress={() => onChangeSound(s.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selectedSound === s.id }}
           >
             <Text style={styles.soundEmoji}>{s.emoji}</Text>
             <View style={styles.soundText}>
@@ -217,6 +228,7 @@ export function SettingsScreen({
           <TouchableOpacity
             style={[styles.smallBtn, !bedtimeEnabled && styles.smallBtnDisabled]}
             onPress={handleBedtimeSave}
+            accessibilityRole="button"
           >
             <Text style={styles.smallBtnText}>{bedtimeEnabled ? 'Update' : 'Enable'}</Text>
           </TouchableOpacity>
@@ -265,6 +277,7 @@ export function SettingsScreen({
           style={[styles.resetBtn, resetting && styles.resetBtnDisabled]}
           onPress={handleReset}
           disabled={resetting}
+          accessibilityRole="button"
         >
           <Text style={styles.resetBtnText}>
             {resetting ? 'Resetting…' : 'Reset all data'}

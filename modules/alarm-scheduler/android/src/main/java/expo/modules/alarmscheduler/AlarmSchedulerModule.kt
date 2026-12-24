@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioManager
+import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -54,6 +57,10 @@ class AlarmSchedulerModule : Module() {
     // but JS context alive). For cold start, the JS layer reads
     // `getLastFiredAlarm()` on launch and routes accordingly.
     Events("onAlarmFire")
+
+    // A ring killed while its volume was raised leaves the phone's alarm volume
+    // high. OnCreate covers a cold start; OnActivityEntersForeground a return to the app.
+    OnCreate { appContext.reactContext?.let { AlarmRingService.restoreLeftoverVolume(it) } }
 
     AsyncFunction("scheduleAlarm") { params: Map<String, Any>, promise: Promise ->
       val context = appContext.reactContext!!
@@ -139,6 +146,7 @@ class AlarmSchedulerModule : Module() {
           .putString(PREF_KEY_LAST_SCHEDULED, taskId)
           .putString(PREF_KEY_SOUND_URI, soundUri)
           .apply()
+        RingLog.addExpected(context, taskId, actualTriggerMillis)
 
         promise.resolve(taskId)
       } catch (e: SecurityException) {
@@ -167,6 +175,7 @@ class AlarmSchedulerModule : Module() {
         .remove("${PREF_KEY_TRIGGER}$taskId")
         .remove("${PREF_KEY_TASK_TEXT}$taskId")
         .apply()
+      RingLog.removeFutureExpected(context, taskId)
 
       promise.resolve(null)
     }
@@ -196,6 +205,7 @@ class AlarmSchedulerModule : Module() {
         }
       }
       prefs.edit().clear().apply()
+      RingLog.removeFutureExpected(context, null)
       promise.resolve(null)
     }
 
@@ -269,6 +279,38 @@ class AlarmSchedulerModule : Module() {
         .remove(PREF_KEY_LAST_FIRED_AT)
         .apply()
       promise.resolve(null)
+    }
+
+    // --- Did it ring? (missed-alarm card) ---
+
+    // Alarms booked with Android and alarms that really fired.
+    AsyncFunction("getRingLog") { promise: Promise ->
+      val context = appContext.reactContext
+        ?: return@AsyncFunction promise.resolve(mapOf("expected" to emptyList<Any>(), "fired" to emptyList<Any>()))
+      promise.resolve(RingLog.snapshot(context))
+    }
+
+    // Everything that can stop an alarm ringing or being heard, in one call.
+    AsyncFunction("getRingReadiness") { promise: Promise ->
+      val context = appContext.reactContext
+        ?: return@AsyncFunction promise.reject("NO_CONTEXT", "No react context available", null)
+      val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      val exact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+      } else true
+      val fullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canUseFullScreenIntent()
+      } else true
+      promise.resolve(mapOf(
+        "alarmVolume" to audio.getStreamVolume(AudioManager.STREAM_ALARM),
+        "maxAlarmVolume" to audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+        "exactAlarms" to exact,
+        "fullScreen" to fullScreen,
+        "overlay" to Settings.canDrawOverlays(context),
+        "batteryUnrestricted" to power.isIgnoringBatteryOptimizations(context.packageName),
+        "notifications" to NotificationManagerCompat.from(context).areNotificationsEnabled(),
+      ))
     }
 
     // --- Ringing (AlarmRingService) ---
@@ -389,6 +431,7 @@ class AlarmSchedulerModule : Module() {
     // Cold start from the alarm notification: show over the lock screen at once,
     // without waiting several seconds for JS to load.
     OnActivityEntersForeground {
+      appContext.reactContext?.let { AlarmRingService.restoreLeftoverVolume(it) }
       val activity = appContext.currentActivity ?: return@OnActivityEntersForeground
       if (activity.intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true) {
         activity.runOnUiThread { applyShowWhenLocked(activity, true) }
@@ -438,10 +481,15 @@ class AlarmSchedulerModule : Module() {
     fun savedSoundUri(context: Context): String? =
       context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(PREF_KEY_SOUND_URI, null)
 
-    /** Let the activity appear over the lock screen and turn the screen on. */
+    /**
+     * Let the activity appear over the lock screen and turn the screen on.
+     * While it does, the volume keys change the alarm volume, not the music.
+     */
     @JvmStatic
     @Suppress("DEPRECATION")
     fun applyShowWhenLocked(activity: Activity, show: Boolean) {
+      activity.volumeControlStream =
+        if (show) AudioManager.STREAM_ALARM else AudioManager.USE_DEFAULT_STREAM_TYPE
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
         activity.setShowWhenLocked(show)
         activity.setTurnScreenOn(show)

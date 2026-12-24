@@ -54,6 +54,7 @@ class AlarmFireReceiver : BroadcastReceiver() {
 
     // 1) Persist for cold-start pickup
     AlarmSchedulerModule.recordLastFired(context, taskId, taskText, fireAt)
+    RingLog.addFired(context, taskId, fireAt)
 
     // 2) Ring: a foreground service loops the tone on the alarm stream,
     //    vibrates and shows the full-screen alarm notification. If Android
