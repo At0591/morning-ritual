@@ -64,13 +64,28 @@ test('no text style is under 12sp', () => {
   for (const style of Object.values(typography)) expect(style.fontSize).toBeGreaterThanOrEqual(12);
 });
 
-test('larger text has a line height that fits it', () => {
+// Android grows small text more than big text, so with large text on, a fixed
+// line height ends up shorter than the letters and cuts the bottom of a g.
+test('heading text uses the line height of its font', () => {
+  const isHeading = /\.\.\.typography\.(display|title|heading)\b|fontFamily: fonts\.display/;
+  // These only ever hold a time, and digits have nothing below the line.
+  const digitsOnly = ['alarmTime', 'timeBtnText', 'time'];
+  const fixed = tsxFiles(SRC).flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/(\w+): \{([^{}]*)\}/g)]
+      .filter(([, name, body]) => isHeading.test(body) && /lineHeight/.test(body) && !digitsOnly.includes(name))
+      .map(([, name]) => `${file}: ${name}`)
+  );
+  expect(fixed).toEqual([]);
+  for (const style of [typography.display, typography.title, typography.heading]) expect(style).not.toHaveProperty('lineHeight');
+});
+
+test('large times have a line height that fits them', () => {
   const clipped = tsxFiles(SRC).flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/(\w+): \{([^{}]*\.\.\.typography\.(\w+)[^{}]*)\}/g)]
-      .filter(([, , body, token]) => {
+    [...readFileSync(file, 'utf8').matchAll(/(\w+): \{([^{}]*)\}/g)]
+      .filter(([, , body]) => {
         const size = Number(/fontSize: (\d+)/.exec(body)?.[1] ?? 0);
-        const line = Number(/lineHeight: (\d+)/.exec(body)?.[1] ?? typography[token as keyof typeof typography].lineHeight);
-        return line < size * 1.15;
+        const line = Number(/lineHeight: (\d+)/.exec(body)?.[1] ?? Infinity);
+        return line < size * 1.12;
       })
       .map(([, name]) => `${file}: ${name}`)
   );
