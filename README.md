@@ -2,13 +2,13 @@
 
 [![checks](https://github.com/At0591/morning-ritual/actions/workflows/checks.yml/badge.svg)](https://github.com/At0591/morning-ritual/actions/workflows/checks.yml)
 
-KindRise is a gentle alarm app for Android, for people who snooze through alarms or switch them off half asleep. It was called Morning Ritual until November 2026. The repository still uses the old name.
+KindRise is an Android alarm app for people who snooze through alarms or switch them off half asleep. It was called Morning Ritual until November 2026. The repository still uses the old name.
 
 A morning with KindRise goes like this:
 
 1. A melodic tune starts quiet and gets louder over 30 seconds.
 <!-- vale AkshayPro.Contractions = NO -->
-2. You tap a rising sun five or six times to show you are awake. Touching the screen turns the tune down. There is no maths and no time limit, and a large "I can't do this today" button always works, including with a screen reader.
+2. You tap a rising sun 5 times to show you are awake. Touching the screen turns the tune down. There is no maths and no time limit, and a large "I can't do this today" button always works, including with a screen reader.
 <!-- vale AkshayPro.Contractions = YES -->
 3. You write one small good thing in a journal, or pick one of three suggestions.
 4. About 10 minutes later the app asks "Still up?". One tap answers it. If you miss it, the tune plays again.
@@ -19,7 +19,7 @@ The journal and settings stay on the phone. There is no account, and anonymous u
 
 ## Status
 
-This is where KindRise stood in November 2026:
+This is where KindRise stands in December 2026:
 
 * Android only. Tested on an iQOO Neo 10R (Android 16), with the app open, in the background and closed, and over the lock screen.
 * Not on Google Play yet. A closed test comes first.
@@ -30,7 +30,7 @@ This is where KindRise stood in November 2026:
 * Expo SDK 58, React Native and TypeScript, with `expo-sqlite` for local storage.
 * A native Kotlin module (`modules/alarm-scheduler`) schedules alarms with `AlarmManager.setAlarmClock` and rings through a foreground service. It also opens the wake screen over the lock screen. On Vivo, iQOO, Xiaomi, Oppo, Realme and OnePlus it uses "Display over other apps" as well, because those phones can block full-screen alarms.
 * Sunrise and Brahma Muhurta come from SunCalc. Brahma Muhurta uses Drik Panchang's method: one fifteenth of the night, ending one such part before sunrise. Tests check it against Drik Panchang's published times for London and Mumbai.
-* Jest tests (69) and a GitHub Actions check run on every push.
+* 91 Jest tests and a GitHub Actions check run on every push.
 
 ## Running it locally
 
